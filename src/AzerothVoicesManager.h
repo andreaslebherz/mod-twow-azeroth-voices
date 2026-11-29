@@ -9,6 +9,7 @@
 #include "AzerothVoicesPacing.h"
 #include "AzerothVoicesPartyGate.h"
 #include "AzerothVoicesBarrens.h"
+#include "AzerothVoicesDirector.h"
 #include "AzerothVoicesGossipRelay.h"
 #include "AzerothVoicesIntent.h"
 #include "AzerothVoicesSocial.h"
@@ -21,6 +22,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <random>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -611,6 +613,65 @@ namespace AzerothVoices
                                    std::string const& message);
         void PruneHistory();
         void LoadRag();
+        /**
+         * @brief Loads real-community Barrens topics, chat style lines and topic inspirations from JSON files.
+         */
+        void LoadChatCulture();
+        /**
+         * @brief Picks up to count distinct random entries from a chat culture pool.
+         */
+        std::vector<std::string> SampleChatCulture(std::vector<std::string> const& pool, uint32_t count) const;
+        /**
+         * @brief Rolls ChatCulture.TopicChance and, on success, returns a public-channel instruction built
+         *        from a real community topic; returns an empty string to keep the generic topic.
+         */
+        std::string PickChatCultureTopic() const;
+        /**
+         * @brief Once a minute (or soon after a real player posts) asks the model to write the next minute of World chat.
+         */
+        void RunDirector();
+        /**
+         * @brief Validates, styles and schedules the director's lines.
+         */
+        void HandleDirectorCompletion(ChatCompletion const& completion);
+        /**
+         * @brief Feeds real World messages and notable server events into the director's context.
+         */
+        void ObserveDirectorSignal(InboundSignal const& signal, Player* player);
+        /**
+         * @brief Records a delivered director line in the channel history and the server log.
+         */
+        void OnDirectorDelivered(ChatRequest const& request, std::string const& text);
+        /**
+         * @brief Samples real auction house listings visible to the given player's faction.
+         * @param offers Receives the high-end bind-on-equip listings a regular could be selling.
+         * @param withPrices False lists names only, for price checks the model must not answer itself.
+         */
+        std::vector<std::string> CollectDirectorAuctions(Player* anchor, std::vector<DirectorItem>& items,
+                                                         std::vector<DirectorItem>& offers, bool withPrices);
+        /**
+         * @brief A World regular's persona, with where they are and a quest from their real quest log.
+         */
+        DirectorPersona DirectorPersonaFor(Player* player) const;
+        /**
+         * @brief Plans this minute's posts that code writes from real game state: groups, sales, dings, guild ads, quest questions.
+         * @return How many lines were scheduled.
+         */
+        uint32_t PlanDirectorGroundedLines(std::vector<Player*> const& eligible, std::vector<DirectorPersona> const& regulars);
+        /**
+         * @brief Styles, links and schedules one World line for a regular.
+         * @param exactTyping Skips typos, for posts players paste rather than type.
+         */
+        bool ScheduleDirectorLine(DirectorPersona const& persona, std::string const& body, uint32_t delaySeconds,
+                                  std::vector<DirectorItem> const& items, bool exactTyping);
+        /**
+         * @brief Sometimes lets a regular answer a price check with the item's real auction price.
+         */
+        void MaybeAnswerDirectorPriceCheck(std::string const& text, uint64_t askerGuid, uint32_t delaySeconds);
+        /**
+         * @brief Level range of a dungeon map from its elite creatures, for Turtle's own dungeons.
+         */
+        bool DirectorMapLevels(uint32_t mapId, uint32_t& minLevel, uint32_t& maxLevel);
         void InitializeDatabaseStorage();
         void LoadDatabaseHistory(ChatRequest const& request);
         void LoadDatabaseSnapshot(ChatRequest const& request);
@@ -680,6 +741,34 @@ namespace AzerothVoices
         std::vector<RagItem> m_rag;
         size_t m_ragFiles = 0;
         size_t m_ragParseFailures = 0;
+        std::vector<std::string> m_chatCultureStyleLines;
+        std::vector<std::string> m_chatCultureInspirations;
+        std::deque<DirectorHistoryEntry> m_directorHistory;
+        std::deque<std::pair<std::chrono::steady_clock::time_point, std::string>> m_directorEvents;
+        std::chrono::steady_clock::time_point m_nextDirectorTick{};
+        std::chrono::steady_clock::time_point m_directorPendingSince{};
+        uint64_t m_directorPendingRequest = 0;
+        std::vector<DirectorPersona> m_directorPool;
+        std::vector<DirectorItem> m_directorItems;
+        std::unordered_map<uint64_t, std::chrono::steady_clock::time_point> m_directorLastQuestion;
+        bool m_directorRealPlayerSpoke = false;
+        std::mt19937 m_directorRng{ std::random_device{}() };
+        std::vector<DirectorDungeon> m_directorDungeons;
+        std::unordered_map<uint32_t, std::pair<uint32_t, uint32_t>> m_directorMapLevels;
+        std::vector<DirectorGroup> m_directorGroups;
+        std::vector<DirectorOffer> m_directorOffers;
+        std::vector<DirectorItem> m_directorAuctionOffers;
+        std::unordered_map<uint32_t, uint32_t> m_directorAuctionPrices;   // item id -> lowest buyout in copper
+        std::vector<DirectorPersona> m_directorRegulars;
+        std::deque<std::pair<uint64_t, uint32_t>> m_directorDings;         // bot guid, new level
+        std::vector<uint32_t> m_directorPlannedDelays;
+        std::chrono::steady_clock::time_point m_directorNextGroup{};
+        std::chrono::steady_clock::time_point m_directorNextOffer{};
+        std::chrono::steady_clock::time_point m_directorNextGuildAd{};
+        std::chrono::steady_clock::time_point m_directorNextQuestQuestion{};
+        std::unordered_map<uint64_t, std::deque<std::pair<std::chrono::steady_clock::time_point, std::string>>> m_directorSpeakerLines;
+        std::deque<std::pair<std::chrono::steady_clock::time_point, std::string>> m_directorMemes;   // when, meme family
+        std::deque<std::pair<std::chrono::steady_clock::time_point, std::string>> m_directorTipped;  // when, item name
         std::set<std::string> m_databaseLoadedHistoryKeys;
         std::set<std::string> m_databaseLoadedSnapshotKeys;
         std::set<uint64_t> m_databaseLoadedPersonalityGuids;

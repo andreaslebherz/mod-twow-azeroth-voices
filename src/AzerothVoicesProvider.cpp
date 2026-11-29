@@ -638,6 +638,27 @@ namespace AzerothVoices
             }
         }
 
+        /**
+         * @brief Drops a leading chat slash command such as "/say" from a generated line.
+         *
+         * Small models echo the channel name from the prompt; the line is already
+         * delivered on the right channel, so the command would show up as literal text.
+         */
+        std::string StripLeadingChatCommand(std::string value)
+        {
+            static char const* const commands[] = {
+                "/say", "/s", "/yell", "/y", "/party", "/p", "/guild", "/g", "/raid"
+            };
+            if (value.empty() || value.front() != '/')
+                return value;
+            size_t const end = value.find_first_of(" \t");
+            std::string const word = Lower(value.substr(0, end));
+            for (char const* command : commands)
+                if (word == command)
+                    return end == std::string::npos ? std::string() : Trim(value.substr(end));
+            return value;
+        }
+
         std::string SanitizeReply(std::string value)
         {
             ReplaceAll(value, "```json", "");
@@ -646,7 +667,7 @@ namespace AzerothVoices
             value.erase(std::remove_if(value.begin(), value.end(), [](unsigned char c) {
                 return c < 0x20 && c != '\n' && c != '\t';
             }), value.end());
-            value = Trim(value);
+            value = StripLeadingChatCommand(Trim(value));
             if (value.size() >= 2 && ((value.front() == '"' && value.back() == '"') ||
                                       (value.front() == '\'' && value.back() == '\'')))
                 value = value.substr(1, value.size() - 2);
@@ -691,9 +712,22 @@ namespace AzerothVoices
             {
                 bool const npcInteraction = prepared.actor.kind == ActorKind::Creature ||
                     prepared.speaker.ResolvedKind() == SpeakerKind::Creature;
+                bool const publicChannel = prepared.scope == ChatScope::World || prepared.scope == ChatScope::Channel;
+                GlobalMode effectiveMode = config.globalMode;
+                if (publicChannel && config.publicChannelMode != PublicChannelMode::Inherit)
+                    effectiveMode = config.publicChannelMode == PublicChannelMode::Normal
+                        ? GlobalMode::Normal : GlobalMode::Roleplay;
+                bool const whisper = prepared.scope == ChatScope::Whisper;
+                if (whisper && config.whisperMode != PublicChannelMode::Inherit)
+                    effectiveMode = config.whisperMode == PublicChannelMode::Normal
+                        ? GlobalMode::Normal : GlobalMode::Roleplay;
+                // Named companions keep their roleplay voice everywhere, whatever the channel defaults say.
+                if (config.roleplayBots.count(Lower(prepared.actor.name)))
+                    effectiveMode = GlobalMode::Roleplay;
                 std::string desiredGlobalPrompt =
-                    (npcInteraction || config.globalMode == GlobalMode::Roleplay)
-                        ? config.globalPromptRoleplay : config.globalPromptNormal;
+                    (npcInteraction || effectiveMode == GlobalMode::Roleplay)
+                        ? config.globalPromptRoleplay
+                        : (whisper && !config.whisperPromptNormal.empty() ? config.whisperPromptNormal : config.globalPromptNormal);
                 std::string currentGlobalPrompt = config.globalPrompt;
 
                 // Manager currently expands the configured global prompt before the
@@ -826,6 +860,8 @@ namespace AzerothVoices
 
             if (!body.count("model") && !config.model.empty())
                 body["model"] = config.model;
+            if (prepared.kind == RequestKind::DirectorMinute)
+                body["response_format"] = Json{{"type", "json_object"}};
             return body.dump();
         }
         catch (std::exception const& exception)

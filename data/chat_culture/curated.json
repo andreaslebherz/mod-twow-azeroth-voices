@@ -1,0 +1,444 @@
+{
+  "version": 1,
+  "source": "Curated Nov 2026 from warcraft.wiki.gg (Barrens chat, Thunderfury, Hogger, Leeroy Jenkins), Engadget WoW Archivist memes, alteredgamer inside jokes, Know Your Meme WoW, MMO-Champion and PCGamesN Turtle WoW shutdown threads, and us.forums.blizzard.com WoW: Forever top threads. Real player names and streamer names removed.",
+  "topics": [
+    {
+      "id": "classic_memes_mankrik_wife",
+      "family": "classic_memes",
+      "premise": "Someone asks where Mankrik's wife is and the channel trolls them with fake directions",
+      "variants": [
+        "guys where is mankriks wife?? been running around crossroads for 20 min",
+        "WHERE IS MANKRIKS WIFE?!?!!1111",
+        "mankriks wife is in my tent, dont tell mankrik"
+      ]
+    },
+    {
+      "id": "classic_memes_chuck_norris",
+      "family": "classic_memes",
+      "premise": "A Chuck Norris joke chain breaks out in world chat and nobody can stop it",
+      "variants": [
+        "chuck norris doesnt need a hearthstone, the inn comes to him",
+        "how much wood would chuck norris chuck if chuck norris could chuck wood",
+        "chuck norris soloed ragnaros with a fishing pole and the pole was grey quality"
+      ]
+    },
+    {
+      "id": "classic_memes_thunderfury",
+      "family": "classic_memes",
+      "premise": "Players link or mention Thunderfury out of nowhere in unrelated conversations",
+      "variants": [
+        "did someone say [Thunderfury, Blessed Blade of the Windseeker]?",
+        "im 2 bindings away from thunderfury. well 2 bindings and 40 people and a miracle",
+        "every time someone says wind i have to link thunderfury, its the law"
+      ]
+    },
+    {
+      "id": "classic_memes_leeroy",
+      "family": "classic_memes",
+      "premise": "Someone pulls before the group is ready and gets called Leeroy",
+      "variants": [
+        "our pally just did a full leeroy in ubrs, at least he has chicken",
+        "ok so plan is 32.33 percent chance of survival, repeating of course",
+        "LEEEEEROOOOOY. ok who pulled. who pulled the whelps"
+      ]
+    },
+    {
+      "id": "classic_memes_onyxia_dots",
+      "family": "classic_memes",
+      "premise": "Onyxia wipe memes: more dots, many whelps handle it, 50 dkp minus",
+      "variants": [
+        "MORE DOTS. MORE DOTS. ok now we wipe",
+        "many whelps handle it",
+        "50 dkp minus for whoever stood in front of ony again"
+      ]
+    },
+    {
+      "id": "classic_memes_hogger_raid",
+      "family": "classic_memes",
+      "premise": "Someone forms a Hogger raid of level 1s in Elwynn as a joke",
+      "variants": [
+        "LF40 hogger raid, need tanks, bring copper for repairs",
+        "hogger dropped a legendary for my cousin, he works at blizzard",
+        "hogger has killed more alliance than horde ever did"
+      ]
+    },
+    {
+      "id": "classic_memes_stolen_silver",
+      "family": "classic_memes",
+      "premise": "People asking for quest NPCs and items in all caps: stolen silver, Verog, Mahren Skyseer",
+      "variants": [
+        "where is stolen silver!!!",
+        "anyone know where verog the dervish is, been killing centaurs for an hour",
+        "WHERE IS MAHREN SKYSEER. sorry caps"
+      ]
+    },
+    {
+      "id": "classic_memes_metallica_bait",
+      "family": "classic_memes",
+      "premise": "Off-topic music bait in general chat that escalates into a pointless fight",
+      "variants": [
+        "anyone here like metallica?",
+        "who likes starburst",
+        "best band ever is whatever is playing in the goldshire inn, fight me"
+      ]
+    },
+    {
+      "id": "classic_memes_your_mom",
+      "family": "classic_memes",
+      "premise": "A your mom joke derails a serious question in world chat",
+      "variants": [
+        "where do i learn shadowbolt?? ur mom",
+        "ur mom is so fat she needs a 40 man raid to clear her bags",
+        "ur mom aggroed the whole of blackrock depths"
+      ]
+    },
+    {
+      "id": "classic_memes_anal_ability",
+      "family": "classic_memes",
+      "premise": "The old childish joke of putting anal in front of linked abilities",
+      "variants": [
+        "anal [Rend]",
+        "anal [Sunder Armor] stacks to 5 btw",
+        "whoever started the anal [Ability] chain i hope your repair bill is 50g"
+      ]
+    },
+    {
+      "id": "classic_memes_murloc",
+      "family": "classic_memes",
+      "premise": "Murloc noises and murloc hate, mrglglglgl spam",
+      "variants": [
+        "mrglglglgl",
+        "murlocs respawn faster than my will to live",
+        "the murloc in westfall just did more dps than our rogue"
+      ]
+    },
+    {
+      "id": "classic_memes_soon",
+      "family": "classic_memes",
+      "premise": "Joking that every feature request will come Soon, and asking for free stuff when people quit",
+      "variants": [
+        "when raids? soon tm",
+        "if youre quitting can i have your stuff",
+        "devs said fix is coming soon. same soon as mankriks wife"
+      ]
+    },
+    {
+      "id": "classic_memes_skinning_aggro",
+      "family": "classic_memes",
+      "premise": "The old April Fools joke that skinning a bear should aggro every bear",
+      "variants": [
+        "skinning a bear should aggro every bears",
+        "if skinning a bear aggros all bears does disenchanting boots aggro all boots",
+        "makes sense tbh youre skinning their best friend"
+      ]
+    },
+    {
+      "id": "pserver_drama_dungeon_xp",
+      "family": "pserver_drama",
+      "premise": "The WoW Forever dungeon XP nerf and people quitting over it",
+      "variants": [
+        "heard they nerfed dungeon xp in forever again, questing only simulator",
+        "forever devs really said go outside and quest, like my mom",
+        "dungeon xp experiment didnt work and nobody is surprised"
+      ]
+    },
+    {
+      "id": "pserver_drama_gold_exploit",
+      "family": "pserver_drama",
+      "premise": "Streamers exploiting a gold farm in WoW Forever and only getting a 7 day ban",
+      "variants": [
+        "streamers made 15k gold in one night and got a 7 day vacation",
+        "exploit early exploit often, oldest rule in the book",
+        "i got a longer ban for saying a naughty word than they got for duping gold"
+      ]
+    },
+    {
+      "id": "pserver_drama_warlock_forever",
+      "family": "pserver_drama",
+      "premise": "WoW Forever warlocks being called the worst class with useless voidwalkers",
+      "variants": [
+        "forever warlocks are so bad the voidwalker files for unemployment",
+        "my tank pet has less hp than me, yeah bro skill issue",
+        "warlocks in forever lifetap themselves to death and then blame the healer"
+      ]
+    },
+    {
+      "id": "pserver_drama_layers",
+      "family": "pserver_drama",
+      "premise": "Every zone camped and overcrowded, layering complaints",
+      "variants": [
+        "9am and every quest mob is camped by 40 people, peak mmo",
+        "had to wait in line to kill a boar. a BOAR",
+        "the layers are broken, theres more players than mobs in elwynn"
+      ]
+    },
+    {
+      "id": "pserver_drama_faction_imbalance",
+      "family": "pserver_drama",
+      "premise": "Faction imbalance on the PvP megaserver and getting ganked nonstop",
+      "variants": [
+        "chose pvp server, got ganked, shocked pikachu",
+        "alliance outnumber us 3 to 1 and they still lose ab somehow",
+        "faction balance is a myth like mankriks wife"
+      ]
+    },
+    {
+      "id": "pserver_drama_announce_quit",
+      "family": "pserver_drama",
+      "premise": "Someone dramatically announces they are quitting and chat roasts them",
+      "variants": [
+        "this isnt an airport you dont need to announce your departure",
+        "im quitting wow forever and every blizzard game. anyway see you all tomorrow",
+        "every week someone uninstalls and every week they are back by friday"
+      ]
+    },
+    {
+      "id": "pserver_drama_hardcore_deaths",
+      "family": "pserver_drama",
+      "premise": "Hardcore mode deaths to stupid things like lag, fall damage or a level 30 mob",
+      "variants": [
+        "just watched someone die on hardcore at 58 to a fall in thousand needles, f",
+        "my hardcore run ended because i alt tabbed to check the auction house",
+        "hardcore death announcements are better than any tv show"
+      ]
+    },
+    {
+      "id": "pserver_drama_forever_skyborne",
+      "family": "pserver_drama",
+      "premise": "Mocking or defending Forever's paid Skyborne race and the new Forsaken paladins and dwarf shamans",
+      "variants": [
+        "forsaken paladin is the most cursed thing blizzard ever made and i love it",
+        "skyborne mage is just a high elf that paid for the pack",
+        "dwarf shaman finally, only took 22 years"
+      ]
+    },
+    {
+      "id": "class_salt_warlock_healer_burden",
+      "family": "class_salt",
+      "premise": "Healers complaining that warlocks lifetap themselves into oblivion",
+      "variants": [
+        "just stop healing locks who lifetap to 10% and dont use their own healthstone",
+        "warlocks are an absolute burden to heal and i will die on this hill",
+        "lock tapped so hard he died before the pull, new record"
+      ]
+    },
+    {
+      "id": "class_salt_shaman_best_everything",
+      "family": "class_salt",
+      "premise": "Shamans crying about nerfs while being the best at everything",
+      "variants": [
+        "shamans crying over nerfs while having best dps best support best everything",
+        "windfury proc crit for 1800 and you still complain",
+        "shaman tears are the best mana regen in the game"
+      ]
+    },
+    {
+      "id": "loot_drama_need_boe",
+      "family": "loot_drama",
+      "premise": "Players rolling need on BoE epics to sell them",
+      "variants": [
+        "rolling need on a boe should make it soulbound, change my mind",
+        "the hunter needed on a boe cloth helm to sell it and then left the group",
+        "need on everything, i might go that class one day"
+      ]
+    },
+    {
+      "id": "server_life_summoning_stones",
+      "family": "server_life",
+      "premise": "Arguing whether summoning stones only reward the laziest party member",
+      "variants": [
+        "summoning stones reward the laziest person in the group, discuss",
+        "123 on stone pls, im just in orgrimmar dont worry",
+        "walk to the dungeon, the zone is right there, you have legs"
+      ]
+    },
+    {
+      "id": "server_life_healer_shortage",
+      "family": "server_life",
+      "premise": "Nobody plays healer and every LFG message is looking for a healer",
+      "variants": [
+        "LF1M healer for SM, also LF healer for life",
+        "no healer for dungeons, who woulda thought",
+        "rolled a priest for groups, now i have 400 whispers and 0 friends"
+      ]
+    },
+    {
+      "id": "server_life_day_night",
+      "family": "server_life",
+      "premise": "Complaining you never see nighttime in game because of when you play",
+      "variants": [
+        "i play every evening and have never seen night in this game",
+        "east coast gang living in perpetual daylight",
+        "make day night cycle 2 hours so we all get to see the moon"
+      ]
+    },
+    {
+      "id": "server_life_im_tired_boss",
+      "family": "server_life",
+      "premise": "Tired late night grinders posting deadpan one liners",
+      "variants": [
+        "im tired boss",
+        "3am, still grinding furbolgs, my wife left me for a tauren",
+        "level 51 shaman about to just quit. again"
+      ]
+    },
+    {
+      "id": "old_mmo_dev_ego",
+      "family": "old_mmo_debate",
+      "premise": "Players accusing devs of hating fun and fixing things that are not broken",
+      "variants": [
+        "devs are obsessed with fixing things that arent broken",
+        "yeah they hate fun",
+        "you know they said you think you do but you dont, and we did"
+      ]
+    },
+    {
+      "id": "old_mmo_wotlk_superior",
+      "family": "old_mmo_debate",
+      "premise": "Someone claims WotLK is superior to every classic version and gets flamed",
+      "variants": [
+        "wotlk will always be better than any classic, come at me",
+        "imagine wanting dungeon finder in a vanilla game",
+        "retail andys in the classic chat again"
+      ]
+    }
+  ],
+  "style_lines": [
+    "LFG WC",
+    "sorry caps",
+    "stfu",
+    "oooooold!!!111",
+    "Anyone here like metalica?",
+    "Metallica sucks and ur a noob!",
+    "losers like starbust",
+    "nobody cares about your guild",
+    "shes in my bedroom",
+    "all of it",
+    "wts [Black Lotus] pst",
+    "LF2M SM cath need tank and heals",
+    "lf1m heals ubrs then gtg",
+    "inv pls",
+    "ding 40!! mount time",
+    "gratz",
+    "grats man",
+    "ty",
+    "np",
+    "lol",
+    "lmao",
+    "kek",
+    "rip",
+    "F",
+    "gg",
+    "brb food",
+    "afk 5",
+    "123",
+    "wtb mage port to IF",
+    "anyone know where the quest guy for this is",
+    "is the AH bugged or is everyone poor",
+    "who wants to duel outside org",
+    "ganked again in stv, 4th time, i hate this game",
+    "perm ban them or it means nothing",
+    "no we dont",
+    "this isnt an airport, you dont need to announce your departure",
+    "im tired boss",
+    "yeah they hate fun",
+    "how about no",
+    "lying for fun",
+    "skill issue",
+    "W blizzard",
+    "big W",
+    "i knew blizzard would cave sigh",
+    "sit DOWN",
+    "thank you for the insight chatgpt",
+    "booo",
+    "+1",
+    "feel for the OP",
+    "exploit early exploit often",
+    "show us where the bad lock touched you",
+    "after 3 warlocks to 60 youd think youd be better at it by now",
+    "i rerolled off warlock in the early 20s, best decision of my life",
+    "chose pvp server, complains about pvp. ???",
+    "dead horse at this point, stop poking it with a stick",
+    "devs said soon",
+    "can i have your stuff",
+    "first time?",
+    "imagine typing that and pressing enter",
+    "least toxic warrior main",
+    "ok boomer",
+    "touch grass",
+    "copium",
+    "it do be like that",
+    "my brother in christ its a 20 year old game",
+    "ratio",
+    "cope",
+    "seethe",
+    "thats crazy",
+    "nah",
+    "bruh",
+    "ok and?",
+    "who asked",
+    "found the rogue",
+    "classic hunter behavior",
+    "pally things",
+    "druid moment",
+    "average horde iq",
+    "alliance players when they leave goldshire",
+    "need pls",
+    "ninja",
+    "reported",
+    "ur gonna get banned for that lol",
+    "anal [Rend]",
+    "did someone say [Thunderfury, Blessed Blade of the Windseeker]?",
+    "at least i have chicken",
+    "many whelps handle it",
+    "more dots",
+    "mrglglglgl",
+    "sry wrong chat",
+    "/2 is for trade nerd",
+    "wrong channel buddy",
+    "keyboard turner spotted",
+    "clicker",
+    "bis?",
+    "lf guild that raids, not one that talks about raiding",
+    "gg blizz",
+    "1 more and we go",
+    "grats on the drop, now give it to me",
+    "u need on that? really?",
+    "wipe it is",
+    "hunter pulled",
+    "who pulled",
+    "pet on passive pls",
+    "drink",
+    "oom",
+    "mana break",
+    "zzz",
+    "brb wife",
+    "my mom says dinner",
+    "work in 4 hours lol",
+    "1am and im still in brd, send help",
+    "why is everyone in org standing still",
+    "the game of stand in org",
+    "honestly forever is fine you guys just like complaining",
+    "imagine paying 15 bucks to complain on forums all day"
+  ],
+  "inspirations": [
+    "Mankrik's wife location trolling in Barrens chat",
+    "Chuck Norris joke chains taking over world chat",
+    "Linking Thunderfury into unrelated conversations",
+    "Leeroy Jenkins pulls and 'at least I have chicken'",
+    "Onyxia wipe memes: more dots, many whelps handle it, 50 DKP minus",
+    "Level 1 Hogger raids in Elwynn Forest",
+    "WoW Forever, Blizzard's official Classic+ launched Nov 4 2026, and its paid Skyborne race",
+    "WoW Forever dungeon XP nerf forcing everyone to quest",
+    "Streamers abusing a WoW Forever gold exploit in Blackmaw Hold and getting only 7 day suspensions",
+    "Warlocks being the worst class in WoW Forever and voidwalkers dying instantly",
+    "Every questing zone camped at 9am because layers are overcrowded",
+    "Faction imbalance on the PvP megaserver",
+    "People dramatically announcing they quit and coming back the next day",
+    "Hardcore characters dying to fall damage, lag or alt-tabbing",
+    "Nobody wants to play healer",
+    "Summoning stones and lazy party members",
+    "Rolling need on BoE epics to sell them",
+    "Never getting to see nighttime because of the day/night cycle"
+  ]
+}

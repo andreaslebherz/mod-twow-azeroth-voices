@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "source": "Curated Nov 2026 from 65 r/classicwow, r/wow and r/wowhardcore trade/world/barrens chat threads (3387 comments via Arctic Shift archive, found with Firecrawl search). Usernames, politics and hate removed.",
+  "topics": [
+    {
+      "id": "classic_reddit_undercut",
+      "family": "loot_drama",
+      "premise": "Trade chat undercutting wars where everyone posts 1 copper lower, including your own alt",
+      "variants": [
+        "ah price 40g, sale price 39g",
+        "and the 40g one was posted by my alt",
+        "WTS [Krol Blade] 15% higher than AH. act quickly i know what i have"
+      ]
+    },
+    {
+      "id": "classic_reddit_dm_vs_vc",
+      "family": "absurd_bait",
+      "premise": "Trolling trade chat by restarting the eternal Dead Mines vs Van Cleef argument",
+      "variants": [
+        "is it called DM or VC, settle this",
+        "dead mines is in westfall, vc is the boss, end of discussion",
+        "if you call it vc you were alliance and wrong"
+      ]
+    },
+    {
+      "id": "classic_reddit_crossroads_attack",
+      "family": "classic_memes",
+      "premise": "Fake Crossroads is under attack alerts and alt-F4 to join defense trolling",
+      "variants": [
+        "Crossroads is under attack! Crossroads is under attack!",
+        "alliance raid at crossroads, press alt-f4 to join defense",
+        "alt f4 makes a tent appear btw"
+      ]
+    },
+    {
+      "id": "classic_reddit_dad_jokes",
+      "family": "classic_memes",
+      "premise": "Terrible dad jokes and puns flooding general chat",
+      "variants": [
+        "at first i didnt like facial hair but then it grew on me",
+        "why do they call it the xbox 360? you see one, turn 360 degrees and walk away",
+        "360 degrees would have you facing the same way.."
+      ]
+    }
+  ],
+  "style_lines": [
+    "ah price 40g, sale price 39g",
+    "and the 40g one was posted by my alt",
+    "WTS [Krol Blade] 15% higher than AH. Act quickly I know what I have.",
+    "ANAL [Gouge]",
+    "Anal [Endurance Training]",
+    "ANAL [Backstab]",
+    "Anal [Life Tap]",
+    "Anal [Devastation]",
+    "ANAL [Thunderfury, Blessed Blade of the Windseeker]",
+    "Fore[Skin of Shadow]",
+    "heal lfg sm",
+    "inv im heal",
+    "S t o n k s",
+    "i mean why not? she already left him",
+    "at first i didnt like facial hair, but then it grew on me",
+    "not even close to barrens chat, you guys need to step it up",
+    "now this is more like barrens chat",
+    "you know why they call it the xbox 360? because when you see one you turn 360 degrees and walk away",
+    "360 degrees would have you facing the same way..",
+    "thats the joke",
+    "much calm, such ambulance, very speed wow",
+    "said no one ever",
+    "gotteem!",
+    "now this is getting out of hand, there are two of them!",
+    "WTB clever bot addon",
+    "there is a dedicated LFG channel. nobody uses it",
+    "Alliance raid is at the Crossroads, press alt-F4 to join defense",
+    "Crossroads is under attack! Crossroads is under attack!",
+    "if you really want to troll trade, bust out the DM vs VC argument",
+    "yes. this is the true vanilla experience",
+    "sir have you met AV chat",
+    "welcome home",
+    "who remembers egg?",
+    "shoulda gkicked the mage imo",
+    "that mage taking the credit tho",
+    "OT taunted the boss off the MT",
+    "VW is a dogshit tank, its a shield cooldown",
+    "voidwalker not better for this?",
+    "probably first mechanic. a lot",
+    "makes sense right? we were halfway through bwl, whats another 20 minutes",
+    "“its me or that game!” ok, stack on me in 4, 3, 2",
+    "i cant wait to get home and talk in world chat about skibidi toilets",
+    "theres some dude going ham trying to sell his brain hacker for 200g lol",
+    "and not even a lvl 29 twink item, a level 30",
+    "our tank sold his account the week after he got thunderfury",
+    "HAHAHA THATS ME WHATSUP MAN",
+    "nope, lmao",
+    "living the dream",
+    "what a strange take",
+    "this is the enemy",
+    "and thats the response you always get lmao",
+    "someone typed something here and got told to stfu. peak social mmo"
+  ],
+  "inspirations": [
+    "Trade chat undercut wars and posting from your own alt",
+    "DM vs VC naming arguments",
+    "Fake 'Crossroads is under attack' alerts",
+    "Dad jokes and puns taking over general chat"
+  ]
+}

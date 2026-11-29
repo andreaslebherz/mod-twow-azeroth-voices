@@ -353,7 +353,9 @@ namespace AzerothVoices
             "quest_memes",
             "loot_drama",
             "old_mmo_debate",
-            "server_life"
+            "server_life",
+            "classic_memes",
+            "pserver_drama"
         };
         return families;
     }
@@ -371,12 +373,14 @@ namespace AzerothVoices
     std::vector<std::pair<std::string, uint32_t>> DefaultBarrensTopicWeights()
     {
         return {
-            { "class_salt", 25 },
-            { "absurd_bait", 20 },
-            { "quest_memes", 20 },
-            { "loot_drama", 15 },
-            { "old_mmo_debate", 10 },
-            { "server_life", 10 }
+            { "class_salt", 20 },
+            { "absurd_bait", 15 },
+            { "quest_memes", 15 },
+            { "loot_drama", 10 },
+            { "old_mmo_debate", 8 },
+            { "server_life", 10 },
+            { "classic_memes", 12 },
+            { "pserver_drama", 10 }
         };
     }
 
@@ -575,9 +579,12 @@ namespace AzerothVoices
         return true;
     }
 
-    std::vector<BarrensCuratedTopic> const& GetBarrensCuratedTopics()
+    /**
+     * @brief Compiled-in topic bank that external chat culture files extend but never replace.
+     */
+    static std::vector<BarrensCuratedTopic> BuiltinBarrensCuratedTopics()
     {
-        static std::vector<BarrensCuratedTopic> const catalog = {
+        return {
             // 1. class_salt (6 topics)
             {
                 "class_salt_hunter_pet", "class_salt",
@@ -914,8 +921,40 @@ namespace AzerothVoices
                 }
             }
         };
+    }
 
+    /**
+     * @brief Mutable merged catalog; only rewritten at startup before any scene holds a topic pointer.
+     */
+    static std::vector<BarrensCuratedTopic>& MergedBarrensCatalog()
+    {
+        static std::vector<BarrensCuratedTopic> catalog = BuiltinBarrensCuratedTopics();
         return catalog;
+    }
+
+    std::vector<BarrensCuratedTopic> const& GetBarrensCuratedTopics()
+    {
+        return MergedBarrensCatalog();
+    }
+
+    size_t SetBarrensExternalTopics(std::vector<BarrensCuratedTopic> topics)
+    {
+        std::vector<BarrensCuratedTopic> merged = BuiltinBarrensCuratedTopics();
+        std::set<std::string> ids;
+        for (BarrensCuratedTopic const& topic : merged)
+            ids.insert(topic.id);
+        size_t const builtinCount = merged.size();
+        for (BarrensCuratedTopic& topic : topics)
+        {
+            if (topic.id.empty() || topic.premise.empty() || !IsValidBarrensTopicFamily(topic.family))
+                continue;
+            if (!ids.insert(topic.id).second)
+                continue;
+            merged.push_back(std::move(topic));
+        }
+        size_t const added = merged.size() - builtinCount;
+        MergedBarrensCatalog() = std::move(merged);
+        return added;
     }
 
     std::string SampleBarrensTopicFamily(std::vector<std::pair<std::string, uint32_t>> const& topicWeights,
@@ -1128,7 +1167,8 @@ namespace AzerothVoices
     }
 
     std::string BuildBarrensTopicProposalPrompt(std::string const& family,
-                                                std::vector<std::string> const& recentPremises)
+                                                std::vector<std::string> const& recentPremises,
+                                                std::vector<std::string> const& inspirations)
     {
         std::ostringstream ss;
         ss << "You are a World of Warcraft conversation topic generator for a lively public channel.\n"
@@ -1141,6 +1181,15 @@ namespace AzerothVoices
            << "  \"premise\": \"Brief summary of the discussion topic (at most 240 characters)\",\n"
            << "  \"opening_intent\": \"The angle or question to kick off the thread (at most 160 characters)\"\n"
            << "}\n";
+
+        // Small local models drift into generic fantasy filler; real community talking points anchor them.
+        if (!inspirations.empty())
+        {
+            ss << "\nThings real players have actually been joking or arguing about lately. "
+               << "Riff on one of them or invent something in the same spirit; do not copy wording:\n";
+            for (std::string const& inspiration : inspirations)
+                ss << "- " << inspiration << "\n";
+        }
 
         if (!recentPremises.empty())
         {

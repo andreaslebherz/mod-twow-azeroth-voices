@@ -203,6 +203,12 @@ namespace AzerothVoices
 
     // Curated bank catalog
     std::vector<BarrensCuratedTopic> const& GetBarrensCuratedTopics();
+
+    /**
+     * @brief Merges externally loaded topics after the built-in bank; call only before scenes run.
+     * @return Number of topics accepted (invalid family, empty premise and duplicate ids are skipped).
+     */
+    size_t SetBarrensExternalTopics(std::vector<BarrensCuratedTopic> topics);
     std::vector<std::string> const& GetBarrensSupportedTopicFamilies();
     bool IsValidBarrensTopicFamily(std::string const& family);
 
@@ -259,8 +265,12 @@ namespace AzerothVoices
                                   uint32_t rollVal);
 
     // Proposal prompt & validation
+    /**
+     * @brief Builds the AI topic proposal prompt, optionally seeded with real community talking points.
+     */
     std::string BuildBarrensTopicProposalPrompt(std::string const& family,
-                                                std::vector<std::string> const& recentPremises);
+                                                std::vector<std::string> const& recentPremises,
+                                                std::vector<std::string> const& inspirations = {});
 
     bool ValidateBarrensTopicProposal(std::string const& rawResponse,
                                       std::string const& expectedFamily,

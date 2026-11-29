@@ -65,7 +65,8 @@ namespace AzerothVoices
     {
         Dialogue,
         PersonalityGeneration,
-        BarrensTopicGeneration
+        BarrensTopicGeneration,
+        DirectorMinute
     };
 
     enum class EmoteGesture : uint32_t
@@ -315,6 +316,7 @@ namespace AzerothVoices
         uint32_t generalInitialDelaySeconds = 0;
         // Barrens World Chat conversation fields
         bool barrensScene = false;
+        bool directorLine = false;
         uint64_t barrensSceneId = 0;
         uint32_t barrensTurnIndex = 0;
         uint32_t barrensEpoch = 0;

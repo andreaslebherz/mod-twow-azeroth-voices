@@ -324,6 +324,20 @@ AzerothVoices.RetryBackoffMilliseconds = 500
 #     Default:     Normal
 AzerothVoices.GlobalMode = Normal
 
+# AzerothVoices.WhisperMode
+#     Description: Style for bot replies to whispers: Inherit (GlobalMode), Normal (real player) or Roleplay.
+#     Default:     Inherit
+AzerothVoices.WhisperMode = Inherit
+
+# AzerothVoices.WhisperPrompt.Normal
+#     Description: System prompt for whisper replies when WhisperMode resolves to Normal. Empty uses the built-in one.
+AzerothVoices.WhisperPrompt.Normal =
+
+# AzerothVoices.RoleplayBots
+#     Description: Comma-separated bot names that always reply in roleplay, in every channel (e.g. a companion).
+#     Default:     (empty)
+AzerothVoices.RoleplayBots =
+
 # AzerothVoices.GlobalPrompt.Roleplay
 #     Description: System prompt selected by GlobalMode=Roleplay; it keeps PlayerBots
 #                  and NPCs inside Azeroth and forbids real-world player/meta framing.
@@ -2532,7 +2546,8 @@ AzerothVoices.WorldChat.Barrens.ToneRerollChance = 35
 
 # AzerothVoices.WorldChat.Barrens.TopicMode
 #     Description: Theme family selector: 'auto' (sampled from TopicWeights) or fixed family ID:
-#                  class_salt, absurd_bait, quest_memes, loot_drama, old_mmo_debate, server_life.
+#                  class_salt, absurd_bait, quest_memes, loot_drama, old_mmo_debate, server_life,
+#                  classic_memes, pserver_drama.
 #     Default:     auto
 AzerothVoices.WorldChat.Barrens.TopicMode = auto
 
@@ -2613,8 +2628,87 @@ AzerothVoices.WorldChat.Barrens.PauseDuringPlayerChatSeconds = 10
 
 # AzerothVoices.WorldChat.Barrens.TopicWeights
 #     Description: Relative chances for auto topic family sampling.
-#     Default:     class_salt:25,absurd_bait:20,quest_memes:20,loot_drama:15,old_mmo_debate:10,server_life:10
-AzerothVoices.WorldChat.Barrens.TopicWeights = class_salt:25,absurd_bait:20,quest_memes:20,loot_drama:15,old_mmo_debate:10,server_life:10
+#     Default:     class_salt:20,absurd_bait:15,quest_memes:15,loot_drama:10,old_mmo_debate:8,server_life:10,classic_memes:12,pserver_drama:10
+AzerothVoices.WorldChat.Barrens.TopicWeights = class_salt:20,absurd_bait:15,quest_memes:15,loot_drama:10,old_mmo_debate:8,server_life:10,classic_memes:12,pserver_drama:10
+
+# --------------------------------------------
+# 15C. CHAT CULTURE (REAL COMMUNITY MEMES AND STYLE)
+# --------------------------------------------
+# Every .json file in ChatCulture.Directory is read once at startup. Each file is an object with
+# optional arrays: "topics" (Barrens topics: id, family, premise, variants), "style_lines" (real chat
+# lines shown to the model as typing-style examples) and "inspirations" (short talking points that
+# seed AI-generated Barrens topics). curated.json ships with the module; tools/chat-harvester
+# writes harvested.json weekly. Restart mangosd to pick up changes.
+
+# AzerothVoices.ChatCulture.Directory
+#     Description: Directory scanned for chat culture JSON files.
+#     Default:     modules/mod-azeroth-voices/data/chat_culture/
+AzerothVoices.ChatCulture.Directory = modules/mod-azeroth-voices/data/chat_culture/
+
+# AzerothVoices.ChatCulture.StyleExamples
+#     Description: Random style lines appended to PlayerBot World/custom channel prompts when the
+#                  public channel mode is Normal. 0 disables. (Lines, 0-8.)
+#     Default:     3
+AzerothVoices.ChatCulture.StyleExamples = 3
+
+# AzerothVoices.ChatCulture.AITopicInspirations
+#     Description: Random inspirations added to each AI Barrens topic proposal. 0 disables. (0-8.)
+#     Default:     3
+AzerothVoices.ChatCulture.AITopicInspirations = 3
+
+# AzerothVoices.ChatCulture.TopicChance
+#     Description: Percent chance that random World chatter and General channel conversations use a
+#                  real community topic from the chat culture files instead of a generic theme. (0-100.)
+#     Default:     80
+AzerothVoices.ChatCulture.TopicChance = 80
+
+# --------------------------------------------
+# 15D. WORLD CHAT DIRECTOR
+# --------------------------------------------
+# One model call per minute writes the whole next minute of the World channel for a stable cast of
+# regulars (online bots, persona derived from guid). Code decides how busy the minute is and who may
+# speak; the model writes the words; each regular's typing style is applied in code. It sees the
+# recent channel, real players' World messages, notable server events and live auction listings.
+# When enabled, turn off Barrens, General conversations, world random chatter and World replies so
+# they do not compete. Delivered lines are logged with the [DIRECTOR] tag.
+
+# AzerothVoices.Director.Enable
+#     Default:     0
+AzerothVoices.Director.Enable = 0
+
+# AzerothVoices.Director.IntervalSeconds
+#     Description: Seconds between director calls (+/- 1/6 jitter). (20-600.)
+#     Default:     60
+AzerothVoices.Director.IntervalSeconds = 60
+
+# AzerothVoices.Director.Regulars
+#     Description: Size of the stable cast of online bots who may speak in World. (4-80.)
+#     Default:     30
+AzerothVoices.Director.Regulars = 30
+
+# AzerothVoices.Director.ReactDelaySeconds
+#     Description: After a real player posts in World, the next director call comes this soon. (2-60.)
+#     Default:     8
+AzerothVoices.Director.ReactDelaySeconds = 8
+
+# AzerothVoices.Director.MaxTokens
+#     Default:     700
+AzerothVoices.Director.MaxTokens = 700
+
+# AzerothVoices.Director.MaxCharacters
+#     Description: Longest line a regular may post. (40-240.)
+#     Default:     120
+AzerothVoices.Director.MaxCharacters = 120
+
+# AzerothVoices.Director.Grounded
+#     Description: Code writes the trade and group posts from real game state: LFG/LFM for
+#                  dungeons that fit the poster's level (reposted with updated needs), WTS for
+#                  real high-end bind-on-equip items, dings on real level-ups, ads for real
+#                  guilds, questions about real quest objectives, and price-check answers from
+#                  real auction prices. The model only writes the talk around them.
+#                  0 = the model writes every line.
+#     Default:     1
+AzerothVoices.Director.Grounded = 1
 
 # --------------------------------------------
 # 16. PARTYGATE PER-PARTY DELIVERY PACING

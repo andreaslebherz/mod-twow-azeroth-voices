@@ -414,6 +414,38 @@ namespace AzerothVoices
             c.globalMode = GlobalMode::Normal;
         }
 
+        std::string publicMode = Trim(sConfig.GetStringDefault("AzerothVoices.PublicChannelMode", "Inherit"));
+        std::transform(publicMode.begin(), publicMode.end(), publicMode.begin(), [](unsigned char value) {
+            return static_cast<char>(std::tolower(value));
+        });
+        if (publicMode == "roleplay")
+            c.publicChannelMode = PublicChannelMode::Roleplay;
+        else if (publicMode == "normal")
+            c.publicChannelMode = PublicChannelMode::Normal;
+        else
+        {
+            if (publicMode != "inherit")
+                sLog.outError("[AzerothVoices][CONFIG] AzerothVoices.PublicChannelMode='%s' is invalid; using Inherit.",
+                    publicMode.c_str());
+            c.publicChannelMode = PublicChannelMode::Inherit;
+        }
+
+        std::string whisperMode = Lower(Trim(sConfig.GetStringDefault("AzerothVoices.WhisperMode", "Inherit")));
+        c.whisperMode = whisperMode == "roleplay" ? PublicChannelMode::Roleplay
+            : whisperMode == "normal" ? PublicChannelMode::Normal : PublicChannelMode::Inherit;
+        std::string const defaultWhisperPrompt =
+            "You are a real person playing an old-school MMO, answering a private whisper from another player. "
+            "Rules: 1. NO ROLEPLAY: no fantasy talk or in-character acting. 2. REAL WHISPERS: short and casual, "
+            "lowercase and slang are fine, one or two sentences at most. 3. Answer what they actually said; do not narrate "
+            "what your character is doing and mention your own plans only if asked. 4. STAY IN YOUR LEVEL: if they suggest "
+            "content far above your level, say you are too low. 5. FORMAT: return only the text you type, no names or tags.";
+        c.whisperPromptNormal = Trim(sConfig.GetStringDefault("AzerothVoices.WhisperPrompt.Normal", ""));
+        if (c.whisperPromptNormal.empty())
+            c.whisperPromptNormal = defaultWhisperPrompt;
+        for (std::string const& name : Split(sConfig.GetStringDefault("AzerothVoices.RoleplayBots", ""), ','))
+            if (!Trim(name).empty())
+                c.roleplayBots.insert(Lower(Trim(name)));
+
         std::string const defaultRoleplayPrompt =
             "You are a character living in the fantasy world of Azeroth. Speak naturally and in-character. "
             "Rules: 1. IMMERSIVE RP: Speak strictly in-world with lived experience. Never mention real life, "
@@ -1170,11 +1202,23 @@ namespace AzerothVoices
         c.barrensMaxMessageCharacters = Bounded("AzerothVoices.WorldChat.Barrens.MaxMessageCharacters", 180, 40, 240);
         c.barrensMaxContextMessages = Bounded("AzerothVoices.WorldChat.Barrens.MaxContextMessages", 8, 2, 20);
         c.barrensPauseDuringPlayerChatSeconds = Bounded("AzerothVoices.WorldChat.Barrens.PauseDuringPlayerChatSeconds", 10, 0, 120);
+        c.chatCultureDirectory = Trim(sConfig.GetStringDefault("AzerothVoices.ChatCulture.Directory",
+            "modules/mod-azeroth-voices/data/chat_culture/"));
+        c.barrensAITopicInspirations = Bounded("AzerothVoices.ChatCulture.AITopicInspirations", 3, 0, 8);
+        c.worldChatStyleExamples = Bounded("AzerothVoices.ChatCulture.StyleExamples", 3, 0, 8);
+        c.chatCultureTopicChance = Percent("AzerothVoices.ChatCulture.TopicChance", 80);
+        c.directorEnabled = sConfig.GetBoolDefault("AzerothVoices.Director.Enable", false);
+        c.directorIntervalSeconds = Bounded("AzerothVoices.Director.IntervalSeconds", 60, 20, 600);
+        c.directorRegulars = Bounded("AzerothVoices.Director.Regulars", 30, 4, 80);
+        c.directorReactDelaySeconds = Bounded("AzerothVoices.Director.ReactDelaySeconds", 8, 2, 60);
+        c.directorMaxTokens = Bounded("AzerothVoices.Director.MaxTokens", 700, 200, 2000);
+        c.directorMaxCharacters = Bounded("AzerothVoices.Director.MaxCharacters", 120, 40, 240);
+        c.directorGrounded = sConfig.GetBoolDefault("AzerothVoices.Director.Grounded", true);
 
         std::string topicWeightsErr;
         if (!ParseBarrensTopicWeights(sConfig.GetStringDefault(
             "AzerothVoices.WorldChat.Barrens.TopicWeights",
-            "class_salt:25,absurd_bait:20,quest_memes:20,loot_drama:15,old_mmo_debate:10,server_life:10"),
+            "class_salt:20,absurd_bait:15,quest_memes:15,loot_drama:10,old_mmo_debate:8,server_life:10,classic_memes:12,pserver_drama:10"),
             c.barrensTopicWeights, &topicWeightsErr))
         {
             sLog.outError("[AzerothVoices][CONFIG] AzerothVoices.WorldChat.Barrens.TopicWeights invalid: %s. Using default.",

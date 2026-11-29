@@ -17,6 +17,18 @@ namespace AzerothVoices
         Normal
     };
 
+    /**
+     * @brief Style override for PlayerBot lines in World and custom channels (General included).
+     *
+     * Inherit keeps GlobalMode, so party/guild roleplay and public "real player" chatter can differ.
+     */
+    enum class PublicChannelMode : uint8_t
+    {
+        Inherit,
+        Roleplay,
+        Normal
+    };
+
     struct ResponderLimit
     {
         uint32_t maximum = 2;
@@ -139,6 +151,10 @@ namespace AzerothVoices
         uint32_t globalRequestsPerMinute = 60;
 
         GlobalMode globalMode = GlobalMode::Normal;
+        PublicChannelMode publicChannelMode = PublicChannelMode::Inherit;
+        PublicChannelMode whisperMode = PublicChannelMode::Inherit;
+        std::string whisperPromptNormal;
+        std::set<std::string> roleplayBots;
         std::string globalPromptRoleplay;
         std::string globalPromptNormal;
         std::string globalPrompt;
@@ -625,6 +641,17 @@ namespace AzerothVoices
         uint32_t barrensMaxContextMessages = 8;
         uint32_t barrensPauseDuringPlayerChatSeconds = 10;
         std::vector<std::pair<std::string, uint32_t>> barrensTopicWeights = DefaultBarrensTopicWeights();
+        std::string chatCultureDirectory;
+        uint32_t barrensAITopicInspirations = 3;
+        uint32_t worldChatStyleExamples = 3;
+        uint32_t chatCultureTopicChance = 80;
+        bool directorEnabled = false;
+        uint32_t directorIntervalSeconds = 60;
+        uint32_t directorRegulars = 30;
+        uint32_t directorReactDelaySeconds = 8;
+        uint32_t directorMaxTokens = 700;
+        uint32_t directorMaxCharacters = 120;
+        bool directorGrounded = true;
 
         // 24. Stateful Conversation Threads, Multi-Addressed Intent & Cross-Channel Gossip
         bool threadsEnable = true;

@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "source": "Curated Nov 2026 from r/turtlewow via the Arctic Shift Reddit archive: 3362 posts (2023-2026) and 6402 comments from the top 140 threads. Lines are real upvoted comments, trimmed; usernames, guild drama about real people, politics and hate removed.",
+  "topics": [
+    {
+      "id": "turtle_tel_abim_fresh",
+      "family": "server_life",
+      "premise": "Nostalgia for the first days of the Tel'Abim fresh server where you recognized everyone",
+      "variants": [
+        "man those first few days of tel'abim were special",
+        "on tel'abim you knew like half the people you saw by name",
+        "price check on shellcoin?"
+      ]
+    },
+    {
+      "id": "turtle_tent_rested",
+      "family": "server_life",
+      "premise": "Someone drops a tent and everyone crowds under it for rested XP",
+      "variants": [
+        "/y TENT PLZ",
+        "dropped a tent at the flightmaster, ty4tent in 3 2 1",
+        "getting rested xp in a tent while the group waits at the dungeon is diabolical"
+      ]
+    },
+    {
+      "id": "turtle_level_one_lunatics",
+      "family": "absurd_bait",
+      "premise": "The Level One Lunatics clearing dungeons and killing bosses with level 1 characters",
+      "variants": [
+        "saw a raid of level 1s walk into shadowfang keep. they won",
+        "level one lunatics killed stitches again, whats your excuse",
+        "i havent even done mc and now all i want is to make a level 1 and join them"
+      ]
+    },
+    {
+      "id": "turtle_hc_csi",
+      "family": "pserver_drama",
+      "premise": "CSI: hardcore edition, investigating corpses that died in stupid ways like panic jumps",
+      "variants": [
+        "based on the mid-air placement of the remains we can rule out natural causes. panic jump",
+        "another day another hc body suspended against the sky",
+        "was he jumping away from an angry plainstrider? case closed"
+      ]
+    },
+    {
+      "id": "turtle_hc_server_crash",
+      "family": "pserver_drama",
+      "premise": "Hardcore characters dying to server crashes and lag, F in chat",
+      "variants": [
+        "my 45 hc died when the server crashed. F in chat pls",
+        "i was told if you die in hardcore you die in real life",
+        "this is why i will never do hc, i know exactly how id die"
+      ]
+    },
+    {
+      "id": "turtle_hc_raiding",
+      "family": "pserver_drama",
+      "premise": "People who raid on hardcore characters being out of their minds",
+      "variants": [
+        "anyone who raids hc is absolutely out of their mind, respect",
+        "hc raid wiped on viscidus, 40 characters deleted, gg",
+        "if you pull it you tank it. hc rules"
+      ]
+    },
+    {
+      "id": "turtle_level_35_syndrome",
+      "family": "server_life",
+      "premise": "Level 35 syndrome: losing motivation in the mid 30s and rerolling alts",
+      "variants": [
+        "level 35 syndrome hit me again, rolling another alt",
+        "for me its 45-50, those last 10 levels are pain",
+        "once you hit 52 or so motivation comes back, just push"
+      ]
+    },
+    {
+      "id": "turtle_hd_patch_hideous",
+      "family": "server_life",
+      "premise": "Characters made with the HD patch looking hideous and people getting called ugly in dungeons",
+      "variants": [
+        "do not make your char with the hd patch on, trust me",
+        "someone in my dungeon called me hideous. i play undead, thats the point",
+        "to be fair i regularly call undead and orcs hideous"
+      ]
+    },
+    {
+      "id": "turtle_gm_bot_check",
+      "family": "server_life",
+      "premise": "Getting teleported by a GM for a bot check while fishing or grinding",
+      "variants": [
+        "got teleported by a gm while fishing deviate fish, yelled im not a bot",
+        "thats exactly what a bot would say",
+        "ask to be teleported to the goldshire inn first ya animal"
+      ]
+    },
+    {
+      "id": "turtle_guild_bank_yoink",
+      "family": "loot_drama",
+      "premise": "A guildie yoinked the entire guild bank tab and namechanged",
+      "variants": [
+        "a guildie just yoinked the whole guild bank tab lmao",
+        "wait so all you gotta do is steal and name change?",
+        "learned from an angry ex to never keep the gold in the guild bank"
+      ]
+    },
+    {
+      "id": "turtle_bags_stacks",
+      "family": "server_life",
+      "premise": "Begging for higher stack sizes because bags are always full of transmog coins and junk",
+      "variants": [
+        "make them stack higher!!! my bags!!!",
+        "stack to 100 please, im begging",
+        "bank alt number 4 just dropped"
+      ]
+    },
+    {
+      "id": "turtle_its_always_a_hunter",
+      "family": "class_salt",
+      "premise": "It's not all hunters, but it's always a hunter",
+      "variants": [
+        "its not all hunters but its always a hunter",
+        "first mc ever and of course it was a hunter who pulled",
+        "another huntard ruining vibes"
+      ]
+    },
+    {
+      "id": "turtle_warriors_wont_tank",
+      "family": "class_salt",
+      "premise": "Warriors refusing to tank, nobody wants the blame for wipes",
+      "variants": [
+        "warriors refusing to tank and then complaining lfg takes an hour",
+        "tank gets called out first every time something goes wrong, thats why theres no tanks",
+        "no raid takes a tank without a shield unless its a druid"
+      ]
+    },
+    {
+      "id": "turtle_world_chat_anal",
+      "family": "classic_memes",
+      "premise": "World chat spamming anal plus every linked ability, including Thunderfury",
+      "variants": [
+        "anal [Sinister Strike]",
+        "[Anal] Rupture [Anal] Deep Wounds [Anal] Eviscerate",
+        "im 33 years old and ill never get enough of anal spam"
+      ]
+    },
+    {
+      "id": "turtle_stun_seed_troll",
+      "family": "absurd_bait",
+      "premise": "Trolls asking world chat about fake spells like the druid 'Stun seed' that works if you read it backwards",
+      "variants": [
+        "heard druids got a new spell stun seed, it stuns when you read it backwards, where do i get it",
+        "cant reply while stunned",
+        "they are probably in their 30s and still act like its 2005"
+      ]
+    },
+    {
+      "id": "turtle_never_retail",
+      "family": "pserver_drama",
+      "premise": "WE WILL NEVER PLAY RETAIL, ex-Turtle players refusing to go back to Blizzard",
+      "variants": [
+        "WE WILL NEVER PLAY RETAIL",
+        "blizzard should use that legal team money and just make their game better",
+        "blizzard could never make the game blizzard made"
+      ]
+    },
+    {
+      "id": "turtle_blizzard_cant_be_trusted",
+      "family": "old_mmo_debate",
+      "premise": "Turtle new content vs Blizzard's roadmaps, praising Turtle without hitting on retail is impossible",
+      "variants": [
+        "challenge: praise turtle without hitting on retail. impossible",
+        "blizz showed us a 40 minute housing trailer and turtle dropped a whole raid",
+        "im not giving blizzard a penny after warcraft 3 reforged"
+      ]
+    },
+    {
+      "id": "turtle_gnomes",
+      "family": "class_salt",
+      "premise": "Gnome hate and gnome supremacy, typical gnomish behavior",
+      "variants": [
+        "typical gnomish behavior on all servers",
+        "at least with turtle gone a lot of gnomes will disappear too",
+        "gnomes are forever my dude"
+      ]
+    },
+    {
+      "id": "turtle_ah_belt_500g",
+      "family": "loot_drama",
+      "premise": "Absurd auction house prices like 500 gold for a level 20 leather belt",
+      "variants": [
+        "wts level 20 leather belt 500g, 4 str 4 stam, no lowballs",
+        "every time i see your trade spam i check my bags in a panic",
+        "farmed 22 hours for an item i cant even use. hold that L"
+      ]
+    },
+    {
+      "id": "turtle_horde_alliance_group",
+      "family": "server_life",
+      "premise": "Horde and Alliance grouping together and actually being friendly, better than retail",
+      "variants": [
+        "horde and alliance raiding together, you actually get to know names",
+        "everyone here is more friendly and willing to help, its free too lol",
+        "way better pace than retail and i love the social aspect"
+      ]
+    }
+  ],
+  "style_lines": [
+    "Til the end.",
+    "TURTLES TOGETHER STRONG",
+    "GIGACHAD",
+    "RIP to the best version of this game.",
+    "o7",
+    "o7 lads",
+    "ty4tent",
+    "/y TENT PLZ",
+    "like moths to a flame",
+    "Quality shit post.",
+    "hold that L my friend",
+    "Congratulations, now you can play the game",
+    "Imagine if Blizzard did this",
+    "Buying gold on a free private server is wild",
+    "of course it was a hunter xd",
+    "its not all hunters but its always a hunter",
+    "another huntard ruining vibes",
+    "Parry it",
+    "Here for a good time, not a long time.",
+    "Stay on the ship till she goes down.",
+    "Name and shame",
+    "Brute force",
+    "And faith.",
+    "By the light",
+    "Light be with you brothers and sisters",
+    "Stonks",
+    "lol no",
+    "Facts.",
+    "Wild",
+    "Sad",
+    "Me too :'(",
+    "Cowabunga!",
+    "I like turtles",
+    "Together, turtles strong.",
+    "Get out of my head",
+    "Nice try blizzard",
+    "Fuck Blizzard!",
+    "Turtlewow keep winning",
+    "Another IF W",
+    "MORE BILLY",
+    "This is so beak.",
+    "Okay Hot buns.",
+    "Arrr, thats a tough one m8y",
+    "Cant reply while stunned",
+    "lol, lmao, etc",
+    "Niiiice! Grats!",
+    "Beautiful character brother. Gg's",
+    "GGs everyone, it was a honor",
+    "Love you all!",
+    "Ugggghhh uhhhhhhh",
+    "Dropped yer pants",
+    "4 str 4 stam leather belt",
+    "price check on shellcoin?",
+    "lets go tel abim!",
+    "I'm right side gang.",
+    "Skip the line.",
+    "European players would revolt, standing in queues is life",
+    "thats exactly what a bot would say",
+    "Bro be RP as NPCs",
+    "ask to be teleported to the goldshire inn first ya animal",
+    "Was this done by lvl ones?!?!",
+    "You crazy bastards, shine on you diamonds",
+    "Man anyone who raids HC is out of their fucking mind. Kudos",
+    "if you pull it, you tank it",
+    "Nothing warms my soul more than perfect marks and the skull dies last",
+    "Tank deserved it but the poor healer did not",
+    "this is why i will never do hc, i know this is how id die",
+    "Can't wait for next episode of CSI: Turtle HC",
+    "Excellent work detective, we'll take it from here",
+    "Another case solved",
+    "Make them stack higher tho!!! My bags!!!",
+    "Yes! Stack to 100 please!",
+    "Save them until you find something you wanna transmog",
+    "learned from an angry ex to never keep the guilds gold in the guild bank lol",
+    "Wait so all you gotta do is steal and name change?",
+    "Mass invite guilds are cesspools always, change my mind",
+    "Put them on ignore, they cannot invite you then",
+    "for me its 45-50, hard to push through the last 10",
+    "once i hit 52 or 53 my motivation kicks back up",
+    "Survival is much stronger for leveling than people give it credit for",
+    "Melee hunter is absolutely viable, i top dps in wc and rfc easily",
+    "Shaman already has a lot. 1 playable spec",
+    "Takes about 2hrs to farm a weeks worth of full consumes",
+    "Excuse me, this is a slow ass millennial game.",
+    "Classic is goated. the amount of polygons is perfect",
+    "Retail isnt even the same type of game you baboon",
+    "Because retail is complete and utter garbage",
+    "Another private server it is.",
+    "Don't give Blizzard a single penny.",
+    "Blizzard isn't going anywhere",
+    "Challenge: praise Turtle without hitting on retail (impossible).",
+    "This text is better written than the last 4 retail expansions",
+    "i'm not giving a penny to blizzard after warcraft 3 reforged",
+    "Layering fuckin sucks lmfao",
+    "God forbid someone doesnt minmax everything on a private server",
+    "Its free..",
+    "Horde and alliance can group and raid together, you get to know names",
+    "Everyone seems more friendly and more willing to help out",
+    "as if millions of voices cried out in terror and were suddenly silenced",
+    "Having a loch modan starting zone high elf is a flex",
+    "The goblin racism..... /s",
+    "I also thought goblins couldve had their own class but thatd be too much xD",
+    "Typical gnomish behavior on all servers.",
+    "I only see Gnomes and adopted Gnomes who can also heal",
+    "Gnomes are forever, my dude.",
+    "And 5 mins later I realized Im at UC when I wanted to be at Grom Gol",
+    "I tried Kronos but it was just not it",
+    "I need to run my hunter to EPL, the rest of my alts are gonna hang out in the booty bay bar",
+    "Every MC two people voice act Ragnaros and Majordomo on discord",
+    "The worst thing is theyre probably in their 30s and act the same as in 2005",
+    "I'm 33 y/o and I'll never get enough of anal spam",
+    "Anal [Sinister Strike]",
+    "Did somebody say [Thunderfury, Blessed Blade of the Windseeker]?"
+  ],
+  "inspirations": [
+    "The first days of the Tel'Abim fresh server and shellcoin prices",
+    "Crowding under someone's tent for rested XP, ty4tent",
+    "Level One Lunatics clearing dungeons with level 1 characters",
+    "CSI: Turtle HC, investigating hardcore corpses that died to panic jumps",
+    "Hardcore characters dying when the server crashes, F in chat",
+    "Level 35 syndrome and endless rerolling of alts",
+    "HD patch characters looking hideous",
+    "GM bot checks teleporting you while fishing",
+    "A guildie yoinking the whole guild bank tab and namechanging",
+    "Bags always full, begging for bigger stack sizes",
+    "It's not all hunters, but it's always a hunter",
+    "Warriors refusing to tank because the tank always gets blamed",
+    "Fake spell trolling in world chat like Stun seed read backwards",
+    "WE WILL NEVER PLAY RETAIL energy after Blizzard killed Turtle",
+    "Gnome jokes and typical gnomish behavior",
+    "Absurd AH prices like 500g for a level 20 belt",
+    "Horde and Alliance grouping together and being nice for once"
+  ]
+}

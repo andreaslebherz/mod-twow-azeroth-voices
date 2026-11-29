@@ -10,6 +10,7 @@
 #include "AzerothVoicesReasoning.h"
 #include "AzerothVoicesSentiment.h"
 #include "AzerothVoicesSocial.h"
+#include "AuctionHouse/AuctionHouseMgr.h"
 
 #include "Cell.h"
 #include "CellImpl.h"
@@ -53,6 +54,7 @@
 #include <random>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 
 namespace AzerothVoices
 {
@@ -1243,6 +1245,7 @@ namespace AzerothVoices
 
         InitializeDatabaseStorage();
         LoadRag();
+        LoadChatCulture();
         LoadInstanceLore();
         ++m_epoch;
         m_languageTurns.clear();
@@ -1519,6 +1522,8 @@ namespace AzerothVoices
             RunBarrensChatter();
             ScheduleNextBarrensCheck();
         }
+        if (!m_paused && m_config->directorEnabled && Clock::now() >= m_nextDirectorTick)
+            RunDirector();
         if (!m_paused && m_config->npcRandomEnabled && Clock::now() >= m_nextNpcRandomChat)
         {
             RunNpcRandomChat();
@@ -1592,7 +1597,8 @@ namespace AzerothVoices
                     queue.pop_front();
                     if (request.kind == RequestKind::PersonalityGeneration)
                         return true;
-                    if (request.kind == RequestKind::BarrensTopicGeneration)
+                    if (request.kind == RequestKind::BarrensTopicGeneration ||
+                        request.kind == RequestKind::DirectorMinute)
                         return true;
                     auto latest = m_latestRequestByActor.find(request.actor.guid);
                     if (latest != m_latestRequestByActor.end() && latest->second == request.id)
@@ -2531,11 +2537,11 @@ namespace AzerothVoices
         }
         if (actor.kind == ActorKind::Creature && trigger == "npc-random")
         {
-            request.systemPrompt += "\nThis is a single standalone ambient line spoken aloud in /say. Say one short, punchy, in-character line (at most 120 characters) with no quotes and no speaker name prefix. Do not invite a back-and-forth dialogue.";
+            request.systemPrompt += "\nThis is a single standalone ambient line spoken aloud. Say one short, punchy, in-character line (at most 120 characters) with no quotes and no speaker name prefix. Do not invite a back-and-forth dialogue.";
         }
         if (actor.kind == ActorKind::Creature && trigger.compare(0, 6, "event:") == 0)
         {
-            request.systemPrompt += "\nYou witnessed an event nearby. Say one short in-character reaction in /say (at most 100 characters) matching your disposition and role. Do not narrate actions; speak dialogue only.";
+            request.systemPrompt += "\nYou witnessed an event nearby. Say one short spoken in-character reaction (at most 100 characters) matching your disposition and role. Do not narrate actions; speak dialogue only.";
         }
         request.systemPrompt += "\nThe reply will be sent through " +
             (channelName.empty() ? ScopeName(scope) : channelName) +
@@ -2565,6 +2571,32 @@ namespace AzerothVoices
             trigger != "targeted-bot-observer" && trigger != "bot-reply-observer")
         {
             request.systemPrompt += "\n" + customContext;
+        }
+
+        if (actor.kind == ActorKind::PlayerBot && (scope == ChatScope::World || scope == ChatScope::Channel))
+        {
+            GlobalMode publicMode = m_config->globalMode;
+            if (m_config->publicChannelMode != PublicChannelMode::Inherit)
+                publicMode = m_config->publicChannelMode == PublicChannelMode::Normal
+                    ? GlobalMode::Normal : GlobalMode::Roleplay;
+            // Few-shot style beats abstract "type like a gamer" rules on small local models; RP channels must stay in-world.
+            if (publicMode == GlobalMode::Normal)
+            {
+                std::vector<std::string> const examples =
+                    SampleChatCulture(m_chatCultureStyleLines, m_config->worldChatStyleExamples);
+                if (!examples.empty())
+                {
+                    request.systemPrompt += "\nReal lines other players typed in this channel, for typing style only "
+                        "(length, casing, slang). Never copy or repeat them:";
+                    for (std::string const& example : examples)
+                        request.systemPrompt += "\n- " + example;
+                }
+                request.systemPrompt += "\nReal public chat is not polite back-and-forth: never echo or paraphrase "
+                    "what someone just said, never open with 'Oh', 'Ohh so', 'So you're' or 'Nice', avoid asking a "
+                    "question back, and never answer with 'I'm already doing X' comparisons. Do not invent game "
+                    "mechanics, spells or items; if unsure, talk about something else. Never tack on where you are "
+                    "('here in the Barrens', 'out in Elwynn'); only name a place if the topic is about that place.";
+            }
         }
 
         if (trigger == "boss-directed")
@@ -2730,8 +2762,16 @@ namespace AzerothVoices
             request.systemPrompt += "\n" + request.sentimentBlock;
         if (!request.memoryBlock.empty())
             request.systemPrompt += "\n" + request.memoryBlock;
-        if (usePersonality && actor.kind == ActorKind::PlayerBot &&
-            !request.actor.talentBuild.empty() && !specializationPlaceholder)
+        // A seller asked in a whisper knows what they advertise and for how much, so the answer matches the trade window.
+        if (scope == ChatScope::Whisper)
+            for (DirectorOffer const& offer : m_directorOffers)
+                if (offer.seller == actor.guid && !offer.tip && offer.priceCopper)
+                    request.systemPrompt += "\nYou are selling [" + offer.item.name + "] in World chat for " +
+                        FormatDirectorPrice(offer.priceCopper) + ". If they ask about it, say that price and that they can open a "
+                        "trade with you and put in the gold.";
+        // In public channels the spec line just makes bots narrate their own spells unprompted.
+        if (usePersonality && actor.kind == ActorKind::PlayerBot && scope != ChatScope::World &&
+            scope != ChatScope::Channel && !request.actor.talentBuild.empty() && !specializationPlaceholder)
             request.systemPrompt += "\nCurrent talent specialization: " + request.actor.talentBuild + '.';
         std::string const currentEnvironment = BuildEnvironmentContext(request);
         std::string const history = BuildHistoryContext(request);
@@ -3698,6 +3738,8 @@ namespace AzerothVoices
             Player* player = ObjectAccessor::FindPlayer(ObjectGuid(signal.playerGuid));
             if (!player || !player->IsInWorld())
                 continue;
+            if (m_config && m_config->directorEnabled)
+                ObserveDirectorSignal(signal, player);
             if (signal.kind == InboundSignal::Kind::Chat)
                 ProcessChat(player, signal.scope, signal.message, signal.targetName, signal.channelName);
             else
@@ -3933,6 +3975,12 @@ namespace AzerothVoices
                 topic = Pick(m_config->randomQuestions);
             else
                 topic = Pick(m_config->environmentPrompts);
+        }
+        if (instruction.empty() && (scope == ChatScope::World || scope == ChatScope::Channel))
+        {
+            std::string const culture = PickChatCultureTopic();
+            if (!culture.empty())
+                topic = culture;
         }
         if (topic.empty())
             topic = "Make a brief natural comment about the current situation.";
@@ -4249,7 +4297,10 @@ namespace AzerothVoices
             GeneralThemeType const theme = SelectGeneralTheme(
                 m_config->generalThemeMode, m_config->generalThemeWeights, roll100);
 
-            std::string const topic = BuildGeneralThemeInstruction(theme, effectiveZone, isConversation);
+            std::string topic = BuildGeneralThemeInstruction(theme, effectiveZone, isConversation);
+            std::string const culture = PickChatCultureTopic();
+            if (!culture.empty())
+                topic = culture;
             SpeakerSnapshot audienceSnapshot = SnapshotSpeaker(anchor);
 
             if (!isConversation)
@@ -5316,6 +5367,11 @@ namespace AzerothVoices
                 HandleBarrensTopicCompletion(completion);
                 continue;
             }
+            if (completion.request.kind == RequestKind::DirectorMinute)
+            {
+                HandleDirectorCompletion(completion);
+                continue;
+            }
             bool current = false;
             {
                 std::lock_guard<std::mutex> lock(m_queueMutex);
@@ -5433,6 +5489,46 @@ namespace AzerothVoices
                     if (!allowSelfAnswer)
                         lines.resize(1);
                 }
+            }
+            if (completion.request.actor.kind == ActorKind::PlayerBot && !lines.empty() &&
+                (completion.request.scope == ChatScope::World || completion.request.scope == ChatScope::Channel))
+            {
+                // Small models glue a reaction to an unrelated "I'm doing X" clause; real channel posts carry
+                // one thought, so keep only the first message and its first sentence.
+                lines.resize(1);
+                std::string& line = lines[0];
+                for (size_t i = 0; i + 1 < line.size(); ++i)
+                {
+                    char const c = line[i];
+                    if ((c == '?' || c == '!' || c == '.') && line[i + 1] == ' ')
+                    {
+                        size_t end = i + 1;
+                        while (end < line.size() && line[end] == ' ')
+                            ++end;
+                        if (end < line.size())
+                        {
+                            line.erase(c == '.' && (i == 0 || line[i - 1] != '.') ? i : i + 1);
+                            break;
+                        }
+                    }
+                }
+                std::string const lowered = Lower(line);
+                static char const* const selfPivots[] = { " but i'm", " but im ", " but i am", " but i'll", " but i've",
+                    " but my ", " but i just", " while i'm", " while im ", " meanwhile i", " and i'm just", " and im just" };
+                size_t cut = std::string::npos;
+                for (char const* pivot : selfPivots)
+                {
+                    size_t const at = lowered.find(pivot);
+                    if (at != std::string::npos && at >= 8 && at < cut)
+                        cut = at;
+                }
+                if (cut != std::string::npos)
+                    line.erase(cut);
+                while (!line.empty() && (line.back() == ' ' || line.back() == ',' ||
+                       (line.back() == '.' && (line.size() < 2 || line[line.size() - 2] != '.'))))
+                    line.pop_back();
+                if (line.empty())
+                    lines.clear();
             }
             if (completion.request.bossLine && !lines.empty())
             {
@@ -5868,6 +5964,12 @@ namespace AzerothVoices
                 // R3 / R4: Record delivery for every actual delivered line
                 RecordDeliveredLine(line, now, nowSec);
 
+                if (line.request.directorLine)
+                {
+                    // Director lines are complete on their own: no follow-ups, bot answers or sentiment.
+                    OnDirectorDelivered(line.request, line.text);
+                    continue;
+                }
                 if (line.firstLine)
                 {
                     if (line.request.languageActive && line.request.languageAccepted && (!line.request.languageClassify || line.request.languageDecision == 'E' || line.request.languageDecision == 'S')) {
@@ -6972,6 +7074,10 @@ namespace AzerothVoices
                 (m_config->disableRepliesInCombat && bot->IsInCombat() &&
                  !request.groupChatter))
                 return false;
+
+            // Idle bots carry the AFK flag, and the client tags every line they say <AFK>; whoever types is at the keyboard.
+            if (bot->IsAFK())
+                bot->ToggleAFK();
 
             if (request.scope == ChatScope::Say || request.scope == ChatScope::Yell)
             {
@@ -8165,6 +8271,1076 @@ namespace AzerothVoices
             sLog.outError("[AzerothVoices] RAG directory scan failed for %s: %s",
                 m_config->ragDirectory.c_str(), exception.what());
         }
+    }
+
+    void Manager::LoadChatCulture()
+    {
+        m_chatCultureStyleLines.clear();
+        m_chatCultureInspirations.clear();
+        std::vector<BarrensCuratedTopic> topics;
+        size_t loadedFiles = 0;
+        size_t failures = 0;
+
+        try
+        {
+        std::vector<fs::path> candidates = { fs::path(m_config->chatCultureDirectory),
+            fs::path("modules/mod-azeroth-voices/data/chat_culture") };
+#ifdef TW_SOURCE_MODULES_DIR
+        candidates.push_back(fs::path(TW_SOURCE_MODULES_DIR) / "mod-azeroth-voices" / "data" / "chat_culture");
+#endif
+        fs::path directory;
+        for (fs::path const& candidate : candidates)
+            if (!candidate.empty() && fs::exists(candidate) && fs::is_directory(candidate))
+            {
+                directory = candidate;
+                break;
+            }
+        if (directory.empty())
+        {
+            sLog.outString("[AzerothVoices][CULTURE] No chat culture directory found (%s); using built-in Barrens topics only.",
+                m_config->chatCultureDirectory.c_str());
+            SetBarrensExternalTopics({});
+            return;
+        }
+
+        std::vector<fs::path> files;
+        for (fs::directory_entry const& entry : fs::directory_iterator(directory))
+            if (entry.is_regular_file() && Lower(entry.path().extension().string()) == ".json")
+                files.push_back(entry.path());
+        std::sort(files.begin(), files.end());
+
+        std::set<std::string> seenLines;
+        auto appendStrings = [&](Json const& root, char const* key, std::vector<std::string>& out) {
+            if (!root.count(key) || !root[key].is_array())
+                return;
+            for (Json const& value : root[key])
+                if (value.is_string())
+                {
+                    std::string const line = Trim(value.get<std::string>());
+                    if (!line.empty() && seenLines.insert(Lower(line)).second)
+                        out.push_back(line);
+                }
+        };
+
+        for (fs::path const& path : files)
+        {
+            try
+            {
+                std::ifstream input(path);
+                Json root;
+                input >> root;
+                if (!root.is_object())
+                    throw std::runtime_error("top level must be an object");
+                if (root.count("topics") && root["topics"].is_array())
+                    for (Json const& value : root["topics"])
+                    {
+                        if (!value.is_object())
+                            continue;
+                        BarrensCuratedTopic topic;
+                        topic.id = Trim(value.value("id", std::string()));
+                        topic.family = Lower(Trim(value.value("family", std::string())));
+                        topic.premise = Trim(value.value("premise", std::string()));
+                        if (value.count("variants") && value["variants"].is_array())
+                            for (Json const& variant : value["variants"])
+                                if (variant.is_string() && !Trim(variant.get<std::string>()).empty())
+                                    topic.variants.push_back(Trim(variant.get<std::string>()));
+                        topics.push_back(std::move(topic));
+                    }
+                appendStrings(root, "style_lines", m_chatCultureStyleLines);
+                appendStrings(root, "inspirations", m_chatCultureInspirations);
+                ++loadedFiles;
+            }
+            catch (std::exception const& exception)
+            {
+                ++failures;
+                sLog.outError("[AzerothVoices][CULTURE] Could not load chat culture file %s: %s",
+                    path.string().c_str(), exception.what());
+            }
+        }
+
+        size_t const offered = topics.size();
+        size_t const accepted = SetBarrensExternalTopics(std::move(topics));
+        sLog.outString("[AzerothVoices][CULTURE] Loaded %u/%u Barrens topics, %u style lines, %u inspirations from %u files in %s; parse failures=%u.",
+            static_cast<unsigned>(accepted), static_cast<unsigned>(offered),
+            static_cast<unsigned>(m_chatCultureStyleLines.size()), static_cast<unsigned>(m_chatCultureInspirations.size()),
+            static_cast<unsigned>(loadedFiles), directory.string().c_str(), static_cast<unsigned>(failures));
+        }
+        catch (std::exception const& exception)
+        {
+            sLog.outError("[AzerothVoices][CULTURE] Chat culture directory scan failed for %s: %s",
+                m_config->chatCultureDirectory.c_str(), exception.what());
+        }
+    }
+
+    std::vector<std::string> Manager::SampleChatCulture(std::vector<std::string> const& pool, uint32_t count) const
+    {
+        if (pool.empty() || count == 0)
+            return {};
+        std::vector<size_t> indices(pool.size());
+        for (size_t i = 0; i < indices.size(); ++i)
+            indices[i] = i;
+        std::shuffle(indices.begin(), indices.end(), RandomEngine());
+        std::vector<std::string> result;
+        for (size_t i = 0; i < indices.size() && result.size() < count; ++i)
+            result.push_back(pool[indices[i]]);
+        return result;
+    }
+
+    std::string Manager::PickChatCultureTopic() const
+    {
+        if (!m_config->chatCultureTopicChance || !Roll(m_config->chatCultureTopicChance))
+            return "";
+        std::vector<BarrensCuratedTopic> const& topics = GetBarrensCuratedTopics();
+        // Generic theme lists make small models invent mechanics; a concrete real talking point keeps them grounded.
+        bool const useInspiration = !m_chatCultureInspirations.empty() && (topics.empty() || Roll(30));
+        if (useInspiration)
+            return "Post one casual public chat message about this thing real players have been joking or "
+                "arguing about: " + Pick(m_chatCultureInspirations) + ". Give your own take or joke; stay on it.";
+        if (topics.empty())
+            return "";
+        BarrensCuratedTopic const& topic = topics[RandomUInt(0, static_cast<uint32_t>(topics.size() - 1))];
+        std::string instruction = "Post one casual public chat message on this topic real players joke about: " +
+            topic.premise + ".";
+        if (!topic.variants.empty())
+            instruction += " A real player might open with: \"" + Pick(topic.variants) +
+                "\". Riff on it in your own words; do not copy it.";
+        return instruction;
+    }
+
+    namespace
+    {
+        /**
+         * @brief An item as players see it: the random suffix ("of the Owl") belongs to the name and to the link.
+         */
+        bool DescribeDirectorItem(ItemPrototype const* proto, int32_t randomPropertyId, DirectorItem& out)
+        {
+            if (!proto || proto->Name1.empty())
+                return false;
+            out.name = proto->Name1;
+            out.id = proto->ItemId;
+            out.quality = proto->Quality;
+            out.randomPropertyId = randomPropertyId;
+            out.requiredLevel = proto->RequiredLevel;
+            out.itemLevel = proto->ItemLevel;
+            out.bindOnEquip = proto->Bonding == BIND_WHEN_EQUIPPED;
+            out.vendorPrice = proto->SellPrice;
+            if (randomPropertyId > 0)
+            {
+                ItemRandomPropertiesEntry const* suffix = sItemRandomPropertiesStore.LookupEntry(static_cast<uint32_t>(randomPropertyId));
+                if (!suffix || !suffix->nameSuffix[0] || !*suffix->nameSuffix[0])
+                    return false;
+                out.name += " ";
+                out.name += suffix->nameSuffix[0];
+            }
+            else if (proto->RandomProperty)
+                return false;
+            return true;
+        }
+
+        /**
+         * @brief Gear people brag about and buy: blue or purple weapons and armor that bind when equipped.
+         */
+        bool IsDirectorHighEndOffer(ItemPrototype const* proto)
+        {
+            if (!proto || proto->Bonding != BIND_WHEN_EQUIPPED ||
+                (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR))
+                return false;
+            // Low blues are clutter; the posts that make a player want the item are late blues and any purple.
+            return (proto->Quality == ITEM_QUALITY_RARE && proto->ItemLevel >= 35) ||
+                (proto->Quality == ITEM_QUALITY_EPIC && proto->ItemLevel >= 20);
+        }
+    }
+
+    std::vector<std::string> Manager::CollectDirectorAuctions(Player* anchor, std::vector<DirectorItem>& items,
+                                                              std::vector<DirectorItem>& offers, bool withPrices)
+    {
+        items.clear();
+        offers.clear();
+        m_directorAuctionPrices.clear();
+        std::vector<std::string> out;
+        AuctionHouseEntry const* house = anchor ? AuctionHouseMgr::GetAuctionHouseEntry(anchor) : nullptr;
+        AuctionHouseObject* auctions = house ? sAuctionMgr.GetAuctionsMap(house) : nullptr;
+        if (!auctions)
+            return out;
+        std::vector<DirectorItem> listed;
+        std::set<std::string> seen;
+        std::set<std::string> seenOffers;
+        for (auto const& entry : *auctions->GetAuctions())
+        {
+            AuctionEntry const* auction = entry.second;
+            if (!auction || !auction->buyout)
+                continue;
+            ItemPrototype const* proto = sObjectMgr.GetItemPrototype(auction->itemTemplate);
+            Item* const item = sAuctionMgr.GetAItem(auction->itemGuidLow);
+            DirectorItem described;
+            if (!proto || !item || !DescribeDirectorItem(proto, item->GetItemRandomPropertyId(), described))
+                continue;
+            uint32_t const each = auction->buyout / std::max<uint32_t>(1, item->GetCount());
+            uint32_t& lowest = m_directorAuctionPrices[proto->ItemId];
+            if (!lowest || each < lowest)
+                lowest = each;
+            described.buyout = auction->buyout;
+            described.holder = ObjectGuid(HIGHGUID_PLAYER, auction->owner).GetRawValue();
+            if (IsDirectorHighEndOffer(proto) && seenOffers.insert(described.name).second)
+                offers.push_back(described);
+            // Price checks are for gear people wonder about, not meat or cloth.
+            bool const worthAsking = (proto->Quality >= ITEM_QUALITY_UNCOMMON &&
+                (proto->Class == ITEM_CLASS_WEAPON || proto->Class == ITEM_CLASS_ARMOR)) || proto->Quality >= ITEM_QUALITY_RARE;
+            if (worthAsking && listed.size() < 400 && seen.insert(described.name).second)
+                listed.push_back(described);
+        }
+        std::shuffle(listed.begin(), listed.end(), RandomEngine());
+        for (size_t i = 0; i < listed.size() && out.size() < 10; ++i)
+        {
+            uint32_t const gold = listed[i].buyout / 10000, silver = (listed[i].buyout / 100) % 100;
+            // Bot auction prices are often silly for low items; only blue and better get a quoted price.
+            if (withPrices && listed[i].quality >= 3)
+                out.push_back("[" + listed[i].name + "] buyout " + (gold ? std::to_string(gold) + "g " : "") + std::to_string(silver) + "s");
+            else
+                out.push_back("[" + listed[i].name + "]");
+            items.push_back(listed[i]);
+        }
+        return out;
+    }
+
+    void Manager::ObserveDirectorSignal(InboundSignal const& signal, Player* player)
+    {
+        auto const now = Clock::now();
+        bool const bot = Script_IsAIControlled(player);
+        if (signal.kind == InboundSignal::Kind::Chat)
+        {
+            if (bot || signal.scope != ChatScope::World || signal.message.empty())
+                return;
+            m_directorHistory.push_back({ player->GetName(), signal.message, now, true });
+            while (m_directorHistory.size() > 40)
+                m_directorHistory.pop_front();
+            m_directorRealPlayerSpoke = true;
+            if (m_config->directorGrounded)
+                MaybeAnswerDirectorPriceCheck(signal.message, signal.playerGuid, 6 + static_cast<uint32_t>(m_directorRng() % 15));
+            auto const soon = now + std::chrono::seconds(m_config->directorReactDelaySeconds);
+            if (!m_directorPendingRequest && m_nextDirectorTick > soon)
+                m_nextDirectorTick = soon;
+            return;
+        }
+        if (signal.kind != InboundSignal::Kind::Event)
+            return;
+        std::string area, zone, mapName;
+        uint32_t mapId = 0, areaId = 0, zoneId = 0;
+        std::string const who = std::string(player->GetName()) + " (level " + std::to_string(player->GetLevel()) + " " +
+            ClassName(player->GetClass()) + ")";
+        std::string text;
+        uint32_t const level = player->GetLevel();
+        if (bot && signal.eventName == "level_up")
+        {
+            m_directorDings.emplace_back(signal.playerGuid, level);
+            while (m_directorDings.size() > 30)
+                m_directorDings.pop_front();
+        }
+        // A thousand bots generate constant noise; only rare or real-player moments become channel topics.
+        if (signal.eventName == "died" && (!bot || (level >= 30 && Roll(15))))
+        {
+            FillLocation(player, area, zone, mapName, mapId, areaId, zoneId);
+            text = who + " died" + (zone.empty() ? "" : " in " + zone);
+        }
+        else if (signal.eventName == "level_up" && (!bot || level == 60 || (level % 10 == 0 && Roll(40))))
+            text = std::string(player->GetName()) + " reached level " + std::to_string(level);
+        else if (signal.eventName == "epic_item" && !signal.message.empty())
+            text = who + " looted epic [" + signal.message.substr(0, signal.message.rfind(" x")) + "]";
+        else if (signal.eventName == "rare_item" && !bot && !signal.message.empty())
+            text = who + " looted [" + signal.message.substr(0, signal.message.rfind(" x")) + "]";
+        else if (signal.eventName == "player_defeated" && !signal.message.empty() && (!bot || Roll(20)))
+            text = who + " killed " + signal.message + " in world PvP";
+        else if (signal.eventName == "duel_won" && !bot && !signal.message.empty())
+            text = std::string(player->GetName()) + " won a duel against " + signal.message;
+        if (text.empty())
+            return;
+        m_directorEvents.emplace_back(now, text);
+        while (m_directorEvents.size() > 12)
+            m_directorEvents.pop_front();
+    }
+
+    void Manager::RunDirector()
+    {
+        auto const now = Clock::now();
+        std::mt19937& rng = m_directorRng;
+        uint32_t const jitter = m_config->directorIntervalSeconds / 6;
+        m_nextDirectorTick = now + std::chrono::seconds(m_config->directorIntervalSeconds - jitter +
+            static_cast<uint32_t>(rng() % (2 * jitter + 1)));
+        if (m_directorPendingRequest)
+        {
+            if (now - m_directorPendingSince < std::chrono::seconds(120))
+                return;
+            m_directorPendingRequest = 0;
+        }
+        Player* audience = FindOnlineRealPlayer();
+        if (!audience)
+            return;
+
+        std::vector<Player*> eligible;
+        {
+            HashMapHolder<Player>::ReadGuard guard(HashMapHolder<Player>::GetLock());
+            for (auto const& entry : sObjectAccessor.GetPlayers())
+            {
+                Player* player = entry.second;
+                if (!player || !player->IsInWorld() || !player->IsAlive() || !Script_IsAIControlled(player))
+                    continue;
+                if (m_config->disableRepliesInCombat && player->IsInCombat())
+                    continue;
+                if (!HasRealPlayerAudience(player, ChatScope::World, m_config->worldChannelName, 0.0f))
+                    continue;
+                // World chat belongs to one faction; the other side's regulars would read as a mixed channel.
+                if (player->GetTeam() != audience->GetTeam())
+                    continue;
+                eligible.push_back(player);
+            }
+        }
+        if (eligible.size() < 3)
+            return;
+
+        // The same bots stay the channel's regulars for as long as they are online: a stable cast, not random strangers.
+        std::vector<DirectorPersona> regulars;
+        for (Player* player : eligible)
+            regulars.push_back(DirectorPersonaFor(player));
+        std::sort(regulars.begin(), regulars.end(), [](DirectorPersona const& a, DirectorPersona const& b) {
+            return (a.guid * 0x9E3779B97F4A7C15ULL) < (b.guid * 0x9E3779B97F4A7C15ULL);
+        });
+        if (regulars.size() > m_config->directorRegulars)
+            regulars.resize(m_config->directorRegulars);
+        m_directorRegulars = regulars;
+
+        bool const grounded = m_config->directorGrounded;
+        std::vector<DirectorItem> items;
+        std::vector<std::string> const auctions = CollectDirectorAuctions(audience, items, m_directorAuctionOffers, !grounded);
+        m_directorPlannedDelays.clear();
+        uint32_t const groundedLines = grounded ? PlanDirectorGroundedLines(eligible, regulars) : 0;
+
+        std::vector<std::string> events;
+        while (!m_directorEvents.empty() && now - m_directorEvents.front().first > std::chrono::minutes(3))
+            m_directorEvents.pop_front();
+        // Nobody in World can see another player's death, kill or loot; grounded posts only react to what reached the channel.
+        if (!grounded)
+            for (auto const& e : m_directorEvents)
+                events.push_back(e.second);
+        m_directorEvents.clear();
+        bool const realSpoke = m_directorRealPlayerSpoke;
+        m_directorRealPlayerSpoke = false;
+
+        uint32_t count = SampleDirectorMessageCount(rng, !events.empty(), realSpoke);
+        if (grounded)
+        {
+            // Code posts take at most half of the minute's volume, so the talk between them never dries up.
+            count -= std::min(groundedLines, count / 2);
+            if (realSpoke)
+                count = std::max<uint32_t>(count, 2);
+        }
+        if (count == 0)
+        {
+            sLog.outString("[AzerothVoices][DIRECTOR] quiet minute for the model, %u grounded lines", groundedLines);
+            return;
+        }
+
+        std::vector<DirectorPersona> pool;
+        std::vector<double> weights;
+        for (DirectorPersona const& p : regulars)
+        {
+            // Whoever talked a lot in the last ten minutes steps back, so the loud regulars do not own the channel.
+            size_t spoke = 0;
+            auto const own = m_directorSpeakerLines.find(p.guid);
+            if (own != m_directorSpeakerLines.end())
+                for (auto const& line : own->second)
+                    spoke += now - line.first < std::chrono::minutes(10) ? 1 : 0;
+            weights.push_back(static_cast<double>(p.activity * p.activity) / static_cast<double>((1 + spoke) * (1 + spoke)));
+        }
+        size_t const want = std::min<size_t>(regulars.size(), 2 * count + 2);
+        for (size_t guard = 0; pool.size() < want && guard < want * 20; ++guard)
+        {
+            std::discrete_distribution<size_t> pick(weights.begin(), weights.end());
+            size_t const i = pick(rng);
+            if (weights[i] <= 0.0)
+                continue;
+            pool.push_back(regulars[i]);
+            weights[i] = 0.0;
+        }
+
+        std::vector<DirectorHistoryEntry> history(m_directorHistory.begin(), m_directorHistory.end());
+        ChatRequest request;
+        request.id = m_nextRequestId++;
+        request.kind = RequestKind::DirectorMinute;
+        request.priority = RequestPriority::Ambient;
+        request.trigger = "director";
+        request.maxTokensOverride = m_config->directorMaxTokens;
+        request.systemPrompt = BuildDirectorSystemPrompt(grounded);
+        // Lines and ideas about Blizzard drama or server trouble pull the channel toward complaints the owner does not want.
+        auto calm = [](std::vector<std::string> const& pool) {
+            std::vector<std::string> out;
+            for (std::string const& x : pool)
+            {
+                std::string const l = Lower(x);
+                if (l.find("blizz") == std::string::npos && l.find("forever") == std::string::npos &&
+                    l.find("lawsuit") == std::string::npos && l.find("exploit") == std::string::npos &&
+                    l.find("streamer") == std::string::npos && l.find("retail") == std::string::npos &&
+                    !IsDirectorServerComplaint(x))
+                    out.push_back(x);
+            }
+            return out;
+        };
+        request.userPrompt = BuildDirectorUserPrompt(pool, history, now, events, auctions,
+            SampleChatCulture(calm(m_chatCultureStyleLines), 8), SampleChatCulture(calm(m_chatCultureInspirations), 3), count);
+        request.created = now;
+        uint64_t const id = request.id;
+        if (!Enqueue(std::move(request)))
+        {
+            sLog.outError("[AzerothVoices][DIRECTOR] request could not be queued");
+            return;
+        }
+        m_directorPool = std::move(pool);
+        m_directorItems = std::move(items);
+        m_directorPendingRequest = id;
+        m_directorPendingSince = now;
+        sLog.outString("[AzerothVoices][DIRECTOR] asked for %u lines, %u speakers, %u events, %u grounded lines%s",
+            count, static_cast<unsigned>(m_directorPool.size()), static_cast<unsigned>(events.size()), groundedLines,
+            realSpoke ? ", after a real player's message" : "");
+    }
+
+    void Manager::HandleDirectorCompletion(ChatCompletion const& completion)
+    {
+        if (completion.request.id != m_directorPendingRequest)
+            return;
+        m_directorPendingRequest = 0;
+        if (!completion.success)
+        {
+            sLog.outError("[AzerothVoices][DIRECTOR] request failed: %s", completion.error.c_str());
+            return;
+        }
+        std::vector<DirectorLine> lines;
+        if (!ParseDirectorResponse(completion.responseText, lines))
+        {
+            sLog.outError("[AzerothVoices][DIRECTOR] unparseable reply (%u chars)",
+                static_cast<unsigned>(completion.responseText.size()));
+            return;
+        }
+        std::sort(lines.begin(), lines.end(), [](DirectorLine const& a, DirectorLine const& b) {
+            return a.delaySeconds < b.delaySeconds;
+        });
+        std::vector<std::string> recent;
+        for (DirectorHistoryEntry const& h : m_directorHistory)
+            recent.push_back(h.text);
+
+        auto const now = Clock::now();
+        // What a reaction can answer: channel lines from the last two minutes and the lines kept this minute.
+        std::vector<std::string> fresh;
+        for (DirectorHistoryEntry const& h : m_directorHistory)
+            if (now - h.at < std::chrono::minutes(2))
+                fresh.push_back(h.text);
+        uint32_t lastDelay = 0;
+        uint64_t lastSpeaker = 0;
+        size_t kept = 0;
+        bool questionThisMinute = false;
+        for (DirectorLine const& line : lines)
+        {
+            auto persona = std::find_if(m_directorPool.begin(), m_directorPool.end(), [&](DirectorPersona const& p) {
+                return Lower(p.name) == Lower(line.speaker);
+            });
+            if (persona == m_directorPool.end() || persona->guid == lastSpeaker)
+                continue;
+            bool turtleGone = false;
+            std::string clean = FixDirectorTurtleTense(
+                CleanDirectorLine(line.text, persona->name, m_config->directorMaxCharacters), turtleGone);
+            if (turtleGone)
+                continue;
+            clean = CalmDirectorShouting(clean);
+            auto& ownLines = m_directorSpeakerLines[persona->guid];
+            while (!ownLines.empty() && now - ownLines.front().first > std::chrono::minutes(30))
+                ownLines.pop_front();
+            std::vector<std::string> ownRecent;
+            size_t ownLastTen = 0;
+            for (auto const& own : ownLines)
+            {
+                ownRecent.push_back(own.second);
+                ownLastTen += now - own.first < std::chrono::minutes(10) ? 1 : 0;
+            }
+            if (ownLastTen >= 2 || IsDirectorSelfRepeat(clean, ownRecent) || IsDirectorRaidTalkBelowLevel(clean, persona->level) ||
+                IsDirectorWrongOwnLevel(clean, persona->level) || IsDirectorPrivateLife(clean) || IsDirectorSpecClaim(clean))
+                continue;
+            // Lines that were once prompt examples get parroted word for word by every regular.
+            static std::vector<std::string> const parroted = { "turtle is just peak vanilla",
+                "blizzard will never understand how good turtlewow feels" };
+            if (IsDirectorNearDuplicate(clean, parroted))
+                continue;
+            // Old memes are seasoning: one in eight minutes channel-wide, the same one at most every 25 minutes.
+            std::string const meme = DirectorMemeFamily(clean);
+            if (!meme.empty())
+            {
+                while (!m_directorMemes.empty() && now - m_directorMemes.front().first > std::chrono::minutes(30))
+                    m_directorMemes.pop_front();
+                // The same meme, Turtle praise included, at most once in half an hour.
+                bool const tooSoon = std::any_of(m_directorMemes.begin(), m_directorMemes.end(), [&](auto const& m) {
+                    return now - m.first < std::chrono::minutes(8) || m.second == meme;
+                });
+                if (tooSoon)
+                    continue;
+            }
+            std::vector<std::string> const nearby(fresh.size() > 3 ? fresh.end() - 3 : fresh.begin(), fresh.end());
+            if (clean.empty() || IsDirectorServerComplaint(clean) || IsDirectorBlizzardComplaint(clean) ||
+                IsDirectorClassBashing(clean) || IsDirectorDirectionsQuestion(clean) ||
+                IsDirectorNearDuplicate(clean, recent) || IsDirectorRoleComplaint(clean) || IsDirectorInsult(clean) || IsDirectorVagueBrag(clean) ||
+                IsDirectorUnprovokedReaction(clean, nearby) ||
+                (m_config->directorGrounded && IsDirectorTradeOrGroupPost(clean)))
+                continue;
+            Player* bot = ObjectAccessor::FindPlayer(ObjectGuid(persona->guid));
+            if (!bot || !bot->IsInWorld() || !bot->IsAlive())
+                continue;
+            // One question a minute channel-wide and one per regular per 15 minutes keeps it from becoming a help desk.
+            if (clean.find('?') != std::string::npos)
+            {
+                auto last = m_directorLastQuestion.find(persona->guid);
+                if (questionThisMinute || (last != m_directorLastQuestion.end() && now - last->second < std::chrono::minutes(15)))
+                    continue;
+                questionThisMinute = true;
+                m_directorLastQuestion[persona->guid] = now;
+            }
+            recent.push_back(clean);
+            fresh.push_back(clean);
+            uint32_t delay = std::max<uint32_t>(line.delaySeconds, kept == 0 ? 2u : lastDelay + 3u);
+            // Step around the posts code already placed this minute, so two lines never land in the same second.
+            for (int guard = 0; guard < 8; ++guard)
+            {
+                bool clash = false;
+                for (uint32_t used : m_directorPlannedDelays)
+                    if ((delay > used ? delay - used : used - delay) < 3)
+                        clash = true;
+                if (!clash)
+                    break;
+                delay += 3;
+            }
+            lastDelay = delay;
+            lastSpeaker = persona->guid;
+
+            std::string body = VaryDirectorPriceCheck(FixDirectorGroupCounts(BracketDirectorItems(clean, m_directorItems),
+                m_nextRequestId), persona->guid);
+            std::string const lowBody = Lower(body);
+            bool const priceCheck = lowBody.rfind("pc ", 0) == 0 || lowBody.find(" pc ") != std::string::npos ||
+                lowBody.find("price check") != std::string::npos || lowBody.find("how much") != std::string::npos ||
+                lowBody.find("worth") != std::string::npos || lowBody.find("go for") != std::string::npos ||
+                lowBody.find("sell for") != std::string::npos;
+            // A price check must name a listed item worth asking about; "is zf worth it" is not a price check.
+            bool const explicitCheck = lowBody.rfind("pc ", 0) == 0 || lowBody.find(" pc ") != std::string::npos ||
+                lowBody.find("price check") != std::string::npos || lowBody.find('[') != std::string::npos;
+            if (priceCheck && explicitCheck && std::none_of(m_directorItems.begin(), m_directorItems.end(), [&](DirectorItem const& item) {
+                    return lowBody.find(Lower("[" + item.name + "]")) != std::string::npos; }))
+                continue;
+            if (lowBody.rfind("wts", 0) == 0 || lowBody.rfind("wtb", 0) == 0 || lowBody.find(" wts ") != std::string::npos)
+            {
+                bool quotable = false;
+                for (DirectorItem const& item : m_directorItems)
+                    if (item.quality >= 3 && lowBody.find(Lower("[" + item.name + "]")) != std::string::npos)
+                        quotable = true;
+                if (!quotable)
+                    body = StripDirectorPrices(body);
+            }
+            if (!ScheduleDirectorLine(*persona, body, delay, m_directorItems, false))
+                continue;
+            ownLines.emplace_back(now, clean);
+            if (!meme.empty())
+                m_directorMemes.emplace_back(now, meme);
+            if (m_config->directorGrounded)
+                MaybeAnswerDirectorPriceCheck(body, persona->guid, delay + 6 + static_cast<uint32_t>(m_directorRng() % 15));
+            ++kept;
+        }
+        sLog.outString("[AzerothVoices][DIRECTOR] reply %u ms: %u lines, %u scheduled",
+            static_cast<unsigned>(completion.elapsedMilliseconds), static_cast<unsigned>(lines.size()),
+            static_cast<unsigned>(kept));
+    }
+
+    void Manager::OnDirectorDelivered(ChatRequest const& request, std::string const& text)
+    {
+        m_directorHistory.push_back({ request.actor.name, text, Clock::now(), false });
+        while (m_directorHistory.size() > 40)
+            m_directorHistory.pop_front();
+        sLog.outString("[AzerothVoices][DIRECTOR] %s: %s", request.actor.name.c_str(), text.c_str());
+    }
+
+    DirectorPersona Manager::DirectorPersonaFor(Player* player) const
+    {
+        DirectorPersona p = BuildDirectorPersona(player->GetObjectGuid().GetRawValue(), player->GetName(),
+            ClassName(player->GetClass()), player->GetLevel());
+        p.horde = player->GetTeam() == HORDE;
+        std::string area, mapName;
+        uint32_t mapId = 0, areaId = 0, zoneId = 0;
+        FillLocation(player, area, p.zone, mapName, mapId, areaId, zoneId);
+        std::vector<std::string> quests;
+        for (uint16_t slot = 0; slot < MAX_QUEST_LOG_SIZE; ++slot)
+            if (Quest const* quest = sObjectMgr.GetQuestTemplate(GetPlayerQuestSlotQuestId(player, slot)))
+                quests.push_back(quest->GetTitle());
+        // The quest a regular talks about changes every ten minutes, not every line.
+        if (!quests.empty())
+            p.quest = quests[(p.guid + static_cast<uint64_t>(std::time(nullptr) / 600)) % quests.size()];
+        return p;
+    }
+
+    bool Manager::DirectorMapLevels(uint32_t mapId, uint32_t& minLevel, uint32_t& maxLevel)
+    {
+        if (m_directorMapLevels.empty())
+        {
+            // One pass over every spawn, once: elite creature levels per map.
+            std::unordered_map<uint32_t, std::vector<uint32_t>> levels;
+            auto collect = [&](CreatureDataPair const& pair) {
+                CreatureInfo const* info = sObjectMgr.GetCreatureTemplate(pair.second.creature_id[0]);
+                if (info && info->rank >= CREATURE_ELITE_ELITE && info->rank <= CREATURE_ELITE_WORLDBOSS)
+                    levels[pair.second.position.mapId].push_back(info->level_max);
+                return false;
+            };
+            sObjectMgr.DoCreatureData(collect);
+            for (auto& entry : levels)
+            {
+                std::vector<uint32_t>& v = entry.second;
+                std::sort(v.begin(), v.end());
+                uint32_t const low = v[v.size() / 10], high = v[v.size() * 9 / 10];
+                // Players start a dungeon a little below its trash and leave around the bosses' level.
+                m_directorMapLevels[entry.first] = { low > 3 ? low - 2 : low, high + 1 };
+            }
+            m_directorMapLevels.emplace(0xFFFFFFFFu, std::make_pair(0u, 0u));
+        }
+        auto it = m_directorMapLevels.find(mapId);
+        if (it == m_directorMapLevels.end() || !it->second.first)
+            return false;
+        minLevel = it->second.first;
+        maxLevel = it->second.second;
+        return true;
+    }
+
+    bool Manager::ScheduleDirectorLine(DirectorPersona const& persona, std::string const& body, uint32_t delaySeconds,
+                                       std::vector<DirectorItem> const& items, bool exactTyping)
+    {
+        Player* bot = ObjectAccessor::FindPlayer(ObjectGuid(persona.guid));
+        if (body.empty() || !bot || !bot->IsInWorld() || !bot->IsAlive())
+            return false;
+        auto const now = Clock::now();
+        ScheduledLine scheduled;
+        scheduled.request.id = m_nextRequestId++;
+        scheduled.request.kind = RequestKind::Dialogue;
+        scheduled.request.actor = SnapshotBot(bot);
+        scheduled.request.scope = ChatScope::World;
+        scheduled.request.channelName = m_config->worldChannelName;
+        scheduled.request.trigger = "director";
+        scheduled.request.directorLine = true;
+        scheduled.request.created = now;
+        scheduled.due = now + std::chrono::seconds(delaySeconds);
+        scheduled.request.expires = scheduled.due + std::chrono::seconds(30);
+        DirectorPersona style = persona;
+        // Trade and group posts are pasted, not typed: no typos, no emotes, no "!!".
+        if (exactTyping)
+        {
+            style.typos = 0;
+            style.punct = 0;
+            style.emote.clear();
+            if (style.casing == 3)
+                style.casing = 0;
+        }
+        scheduled.text = LinkDirectorItems(RenderDirectorStyle(body, style, scheduled.request.id ^ persona.guid), items);
+        scheduled.firstLine = true;
+        scheduled.lastLine = true;
+        {
+            std::lock_guard<std::mutex> lock(m_queueMutex);
+            m_latestRequestByActor[persona.guid] = scheduled.request.id;
+        }
+        m_scheduled.push_back(std::move(scheduled));
+        return true;
+    }
+
+    void Manager::MaybeAnswerDirectorPriceCheck(std::string const& text, uint64_t askerGuid, uint32_t delaySeconds)
+    {
+        std::string const low = Lower(text);
+        bool const asks = low.rfind("pc ", 0) == 0 || low.find(" pc ") != std::string::npos ||
+            low.find("price check") != std::string::npos || low.find("how much") != std::string::npos ||
+            low.find("worth") != std::string::npos || low.find("go for") != std::string::npos ||
+            low.find("sell for") != std::string::npos;
+        if (!asks || m_directorRegulars.size() < 2 || m_directorRng() % 100 >= 55)
+            return;
+        uint32_t itemId = 0;
+        size_t const link = text.find("|Hitem:");
+        if (link != std::string::npos)
+            itemId = static_cast<uint32_t>(std::strtoul(text.c_str() + link + 7, nullptr, 10));
+        else
+            for (DirectorItem const& item : m_directorItems)
+                if (low.find(Lower("[" + item.name + "]")) != std::string::npos)
+                    itemId = item.id;
+        auto const price = m_directorAuctionPrices.find(itemId);
+        ItemPrototype const* proto = itemId ? sObjectMgr.GetItemPrototype(itemId) : nullptr;
+        // Bot auction prices are only believable for blue and better items.
+        if (price == m_directorAuctionPrices.end() || !price->second || !proto || proto->Quality < ITEM_QUALITY_RARE)
+            return;
+        std::vector<DirectorPersona const*> able;
+        for (DirectorPersona const& p : m_directorRegulars)
+            if (p.guid != askerGuid)
+                able.push_back(&p);
+        if (!able.empty())
+            ScheduleDirectorLine(*able[m_directorRng() % able.size()], RenderDirectorPriceAnswer(price->second, m_directorRng()),
+                delaySeconds, {}, false);
+    }
+
+    uint32_t Manager::PlanDirectorGroundedLines(std::vector<Player*> const& eligible, std::vector<DirectorPersona> const& regulars)
+    {
+        auto const now = Clock::now();
+        std::mt19937& rng = m_directorRng;
+        auto between = [&](uint32_t lo, uint32_t hi) { return lo + static_cast<uint32_t>(rng() % (hi - lo + 1)); };
+        auto seconds = [&](uint32_t lo, uint32_t hi) { return std::chrono::seconds(between(lo, hi)); };
+        if (m_directorDungeons.empty())
+        {
+            m_directorDungeons = BuildDirectorDungeons([this](uint32_t mapId, uint32_t& lo, uint32_t& hi) {
+                return DirectorMapLevels(mapId, lo, hi);
+            });
+            for (DirectorDungeon const& d : m_directorDungeons)
+                sLog.outString("[AzerothVoices][DIRECTOR] dungeon %s (map %u): levels %u-%u, %u players", d.key.c_str(), d.mapId,
+                    d.minLevel, d.maxLevel, d.size);
+        }
+        // Spread the first posts after a restart instead of every kind landing in the first minute.
+        if (m_directorNextGroup == Clock::time_point{})
+        {
+            m_directorNextGroup = now + seconds(0, 60);
+            m_directorNextOffer = now + seconds(30, 180);
+            m_directorNextGuildAd = now + seconds(240, 720);
+            m_directorNextQuestQuestion = now + seconds(180, 600);
+        }
+        std::unordered_map<uint64_t, DirectorPersona const*> cast;
+        for (DirectorPersona const& p : regulars)
+            cast[p.guid] = &p;
+        std::unordered_map<uint64_t, Player*> online;
+        for (Player* p : eligible)
+            online[p->GetObjectGuid().GetRawValue()] = p;
+
+        uint32_t scheduled = 0;
+        uint32_t const cap = 4;
+        std::vector<DirectorItem> const noItems;
+        auto pickDelay = [&]() {
+            for (int attempt = 0; attempt < 12; ++attempt)
+            {
+                uint32_t const d = between(2, 52);
+                bool clash = false;
+                for (uint32_t used : m_directorPlannedDelays)
+                    if ((d > used ? d - used : used - d) < 5)
+                        clash = true;
+                if (!clash)
+                    return d;
+            }
+            return between(2, 52);
+        };
+        auto post = [&](DirectorPersona const& who, std::string const& body, uint32_t delay,
+                        std::vector<DirectorItem> const& items, bool exact) {
+            if (!ScheduleDirectorLine(who, body, delay, items, exact))
+                return false;
+            m_directorPlannedDelays.push_back(delay);
+            ++scheduled;
+            return true;
+        };
+        auto busy = [&](uint64_t guid) {
+            for (DirectorGroup const& g : m_directorGroups)
+                if (g.leader == guid)
+                    return true;
+            for (DirectorOffer const& o : m_directorOffers)
+                if (o.seller == guid)
+                    return true;
+            return false;
+        };
+        std::vector<DirectorPersona const*> shuffled;
+        for (DirectorPersona const& p : regulars)
+            shuffled.push_back(&p);
+        std::shuffle(shuffled.begin(), shuffled.end(), rng);
+
+        // Groups: reposted by the same leader with updated needs until they fill or the leader gives up.
+        for (auto it = m_directorGroups.begin(); it != m_directorGroups.end();)
+        {
+            if (cast.count(it->leader))
+                it->lastSeen = now;
+            if (now >= it->endsAt || now - it->lastSeen > std::chrono::minutes(5))
+                it = m_directorGroups.erase(it);
+            else
+                ++it;
+        }
+        for (DirectorGroup& g : m_directorGroups)
+        {
+            auto const who = cast.find(g.leader);
+            if (scheduled >= cap || now < g.nextPost || who == cast.end())
+                continue;
+            if (g.posts > 0 && !g.solo && rng() % 100 < 55)
+                GrowDirectorGroup(g, rng());
+            if (!post(*who->second, RenderDirectorGroupPost(g, *who->second, rng()), pickDelay(), noItems, true))
+                continue;
+            ++g.posts;
+            g.nextPost = now + (g.size >= 20 ? seconds(120, 240) : seconds(90, 200));
+            // One last call for the final spot, then the group is full and stops posting.
+            if (g.have + 1 >= g.size && g.posts >= 2)
+                g.endsAt = std::min(g.endsAt, g.nextPost - std::chrono::seconds(1));
+        }
+        if (scheduled < cap && now >= m_directorNextGroup && m_directorGroups.size() < 3)
+        {
+            m_directorNextGroup = now + seconds(60, 180);
+            for (DirectorPersona const* p : shuffled)
+            {
+                if (busy(p->guid))
+                    continue;
+                std::vector<DirectorDungeon const*> dungeons, raids;
+                for (DirectorDungeon const* d : DirectorDungeonsForLevel(m_directorDungeons, p->level, p->horde))
+                {
+                    bool const taken = std::any_of(m_directorGroups.begin(), m_directorGroups.end(),
+                        [&](DirectorGroup const& g) { return g.dungeonKey == d->key; });
+                    if (!taken)
+                        (d->size >= 20 ? raids : dungeons).push_back(d);
+                }
+                DirectorDungeon const* pick = nullptr;
+                if (!raids.empty() && (dungeons.empty() || rng() % 100 < 20))
+                    pick = raids[rng() % raids.size()];
+                else if (!dungeons.empty())
+                    pick = dungeons[rng() % dungeons.size()];
+                if (!pick)
+                    continue;
+                bool const solo = pick->size == 5 && rng() % 100 < 30;
+                DirectorGroup g = StartDirectorGroup(*pick, *p, solo, rng());
+                g.lastSeen = now;
+                g.endsAt = now + (solo ? seconds(150, 330) : seconds(360, 840));
+                if (post(*p, RenderDirectorGroupPost(g, *p, rng()), pickDelay(), noItems, true))
+                {
+                    g.posts = 1;
+                    g.nextPost = now + seconds(90, 200);
+                    m_directorGroups.push_back(g);
+                }
+                break;
+            }
+        }
+
+        // Sales: high-end bind-on-equip gear a regular really carries, at the price the trade window accepts,
+        // reposted a few times; auction listings are pointed out once as tips.
+        auto carried = [&](DirectorOffer const& o) -> Item* {
+            auto const pl = online.find(o.seller);
+            return pl == online.end() || !o.item.itemGuid ? nullptr : pl->second->GetItemByGuid(ObjectGuid(o.item.itemGuid));
+        };
+        for (auto it = m_directorOffers.begin(); it != m_directorOffers.end();)
+        {
+            if (cast.count(it->seller))
+                it->lastSeen = now;
+            // Sold, traded away or equipped: a seller stops advertising what is no longer in the bags.
+            bool const gone = !it->tip && online.count(it->seller) && (!carried(*it) || carried(*it)->IsSoulBound());
+            if (gone || it->posts >= 3 || now - it->lastSeen > std::chrono::minutes(5))
+                it = m_directorOffers.erase(it);
+            else
+                ++it;
+        }
+        for (DirectorOffer& o : m_directorOffers)
+        {
+            auto const who = cast.find(o.seller);
+            if (o.tip || scheduled >= cap || now < o.nextPost || who == cast.end())
+                continue;
+            Item* const item = carried(o);
+            uint32_t const price = item ? sScriptMgr.GetBotSellPrice(online[o.seller], item) : 0;
+            if (!price)
+            {
+                o.posts = 3;
+                continue;
+            }
+            o.priceCopper = price;
+            if (post(*who->second, RenderDirectorOfferPost(o, rng()), pickDelay(), { o.item }, true))
+            {
+                ++o.posts;
+                o.nextPost = now + seconds(240, 420);
+            }
+        }
+        while (!m_directorTipped.empty() && now - m_directorTipped.front().first > std::chrono::minutes(60))
+            m_directorTipped.pop_front();
+        if (scheduled < cap && now >= m_directorNextOffer && m_directorOffers.size() < 2 && !regulars.empty())
+        {
+            m_directorNextOffer = now + seconds(150, 300);
+            struct Candidate { DirectorItem item; uint64_t seller; double weight; bool tip; };
+            std::vector<Candidate> candidates;
+            auto offered = [&](std::string const& name) {
+                return std::any_of(m_directorOffers.begin(), m_directorOffers.end(),
+                    [&](DirectorOffer const& o) { return o.item.name == name; }) ||
+                    std::any_of(m_directorTipped.begin(), m_directorTipped.end(), [&](auto const& t) { return t.second == name; });
+            };
+            auto weightOf = [](DirectorItem const& i) {
+                double const level = std::max<uint32_t>(1, i.itemLevel);
+                return (i.quality >= ITEM_QUALITY_EPIC ? 5.0 : 1.0) * level * level;
+            };
+            for (DirectorPersona const& p : regulars)
+            {
+                auto const pl = online.find(p.guid);
+                if (busy(p.guid) || pl == online.end())
+                    continue;
+                Player* const bot = pl->second;
+                auto consider = [&](Item* item) {
+                    DirectorItem d;
+                    if (!item || item->IsSoulBound() || !IsDirectorHighEndOffer(item->GetProto()) ||
+                        !DescribeDirectorItem(item->GetProto(), item->GetItemRandomPropertyId(), d) || offered(d.name))
+                        return;
+                    // Only what the bot would really hand over in a trade window, at a price it states.
+                    d.buyout = sScriptMgr.GetBotSellPrice(bot, item);
+                    if (!d.buyout)
+                        return;
+                    d.holder = p.guid;
+                    d.itemGuid = item->GetObjectGuid().GetRawValue();
+                    candidates.push_back({ d, p.guid, 2.0 * weightOf(d), false });
+                };
+                for (uint8_t slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
+                    consider(bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot));
+                for (uint8_t bagSlot = INVENTORY_SLOT_BAG_START; bagSlot < INVENTORY_SLOT_BAG_END; ++bagSlot)
+                {
+                    Item* const container = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, bagSlot);
+                    if (Bag* const bag = container ? container->ToBag() : nullptr)
+                        for (uint32_t i = 0; i < bag->GetBagSize(); ++i)
+                            consider(bag->GetItemByPos(static_cast<uint8_t>(i)));
+                }
+            }
+            for (DirectorItem const& item : m_directorAuctionOffers)
+            {
+                if (offered(item.name))
+                    continue;
+                // The owner mentions their own listing when the owner is a regular; otherwise any regular points it out.
+                uint64_t seller = cast.count(item.holder) && !busy(item.holder) ? item.holder : 0;
+                if (!seller)
+                    for (DirectorPersona const* p : shuffled)
+                        if (!busy(p->guid) && p->level >= 20)
+                        {
+                            seller = p->guid;
+                            break;
+                        }
+                if (seller)
+                    candidates.push_back({ item, seller, weightOf(item), true });
+            }
+            if (!candidates.empty())
+            {
+                std::vector<double> weights;
+                for (Candidate const& c : candidates)
+                    weights.push_back(c.weight);
+                Candidate const& c = candidates[std::discrete_distribution<size_t>(weights.begin(), weights.end())(rng)];
+                DirectorOffer o;
+                o.seller = c.seller;
+                o.item = c.item;
+                o.tip = c.tip;
+                // Bot auction prices for gear are often below what a vendor pays; such a price would only look silly.
+                o.priceCopper = !c.tip || c.item.buyout >= std::max<uint32_t>(10000, c.item.vendorPrice * 3) ? c.item.buyout : 0;
+                o.style = static_cast<uint8_t>((c.seller >> 3) % 5);
+                o.lastSeen = now;
+                std::string const body = c.tip ? RenderDirectorTipPost(o, c.item.holder == c.seller, rng()) : RenderDirectorOfferPost(o, rng());
+                if (post(*cast[c.seller], body, pickDelay(), { o.item }, true))
+                {
+                    o.posts = c.tip ? 3 : 1;
+                    o.nextPost = now + seconds(240, 420);
+                    if (c.tip)
+                        m_directorTipped.emplace_back(now, o.item.name);
+                    else
+                        m_directorOffers.push_back(o);
+                }
+            }
+        }
+
+        // Guild ads for guilds that really exist, by one of their members.
+        if (scheduled < cap && now >= m_directorNextGuildAd)
+        {
+            m_directorNextGuildAd = now + seconds(720, 1200);
+            for (DirectorPersona const* p : shuffled)
+            {
+                auto const pl = online.find(p->guid);
+                Guild* const guild = pl != online.end() && pl->second->GetGuildId() ? sGuildMgr.GetGuildById(pl->second->GetGuildId()) : nullptr;
+                if (!guild || guild->GetMemberSize() < 3)
+                    continue;
+                post(*p, RenderDirectorGuildAd(guild->GetName(), p->level, rng()), pickDelay(), noItems, true);
+                break;
+            }
+        }
+
+        // A question about a real quest objective; sometimes someone knows the zone.
+        if (scheduled < cap && now >= m_directorNextQuestQuestion)
+        {
+            m_directorNextQuestQuestion = now + seconds(600, 1080);
+            for (DirectorPersona const* p : shuffled)
+            {
+                auto const pl = online.find(p->guid);
+                if (pl == online.end())
+                    continue;
+                std::string target, title, zone;
+                uint32_t questLevel = 0;
+                for (uint16_t slot = 0; slot < MAX_QUEST_LOG_SIZE && target.empty(); ++slot)
+                {
+                    Quest const* quest = sObjectMgr.GetQuestTemplate(GetPlayerQuestSlotQuestId(pl->second, slot));
+                    if (!quest)
+                        continue;
+                    for (int i = 0; i < QUEST_OBJECTIVES_COUNT && target.empty(); ++i)
+                    {
+                        if (quest->ReqCreatureOrGOId[i] <= 0)
+                            continue;
+                        CreatureInfo const* info = sObjectMgr.GetCreatureTemplate(static_cast<uint32_t>(quest->ReqCreatureOrGOId[i]));
+                        if (!info || info->name.empty())
+                            continue;
+                        std::string const n = Lower(info->name);
+                        // Kill-credit helpers have technical names nobody would ask about.
+                        if (n.find("credit") != std::string::npos || n.find("trigger") != std::string::npos ||
+                            n.find("bunny") != std::string::npos || n.find("dnd") != std::string::npos ||
+                            n.find("invisible") != std::string::npos || n.find('[') != std::string::npos)
+                            continue;
+                        target = info->name;
+                        title = quest->GetTitle();
+                        questLevel = quest->GetQuestLevel();
+                        // Where the creature really spawns: the quest's own zone is often where it is handed out
+                        // (Screecher Spirits is given in Tanaris, the spirits live in Feralas).
+                        uint32_t const entry = info->entry;
+                        auto findSpawn = [&](CreatureDataPair const& pair) {
+                            if (pair.second.creature_id[0] != entry)
+                                return false;
+                            WorldLocation const& at = pair.second.position;
+                            if (AreaEntry const* area = AreaEntry::GetById(sTerrainMgr.GetZoneId(at.mapId, at.x, at.y, at.z)))
+                                zone = area->Name ? area->Name : "";
+                            return true;
+                        };
+                        sObjectMgr.DoCreatureData(findSpawn);
+                    }
+                }
+                if (target.empty())
+                    continue;
+                uint32_t const delay = pickDelay();
+                if (post(*p, RenderDirectorQuestQuestion(target, title, rng()), delay, noItems, false) && !zone.empty() &&
+                    rng() % 100 < 55)
+                    for (DirectorPersona const* helper : shuffled)
+                        if (helper->guid != p->guid && helper->level >= questLevel)
+                        {
+                            if (ScheduleDirectorLine(*helper, RenderDirectorQuestAnswer(zone, rng()), delay + between(10, 35), noItems, false))
+                                ++scheduled;
+                            break;
+                        }
+                break;
+            }
+        }
+        // Dings last, so a burst of level-ups after a restart never crowds out the group and sale posts.
+        // Only real level-ups to 30, 40, 50 or 60, one a minute: those are the levels people really announce.
+        for (uint32_t dings = 0; !m_directorDings.empty() && dings < 1 && scheduled < cap;)
+        {
+            auto const ding = m_directorDings.front();
+            m_directorDings.pop_front();
+            auto const it = online.find(ding.first);
+            if (it == online.end() || it->second->GetLevel() != ding.second || ding.second % 10 != 0 || ding.second < 30)
+                continue;
+            uint32_t const chance = ding.second == 60 ? 100 : 70;
+            if (rng() % 100 >= chance)
+                continue;
+            DirectorPersona const dinger = DirectorPersonaFor(it->second);
+            uint32_t const delay = pickDelay();
+            if (!post(dinger, RenderDirectorDing(ding.second, rng()), delay, noItems, true))
+                continue;
+            ++dings;
+            uint32_t const grats = rng() % 100 < (ding.second == 60 ? 90 : 55) ? (rng() % 100 < (ding.second == 60 ? 60 : 30) ? 2 : 1) : 0;
+            uint32_t at = delay;
+            for (uint32_t i = 0; i < grats && i < shuffled.size(); ++i)
+            {
+                if (shuffled[i]->guid == ding.first)
+                    continue;
+                at += between(3, 12);
+                ScheduleDirectorLine(*shuffled[i], RenderDirectorGrats(dinger.name, rng()), at, noItems, true);
+            }
+        }
+
+        if (scheduled)
+            sLog.outString("[AzerothVoices][DIRECTOR] grounded: %u lines (%u open groups, %u offers, %u dungeons known)",
+                scheduled, static_cast<unsigned>(m_directorGroups.size()), static_cast<unsigned>(m_directorOffers.size()),
+                static_cast<unsigned>(m_directorDungeons.size()));
+        return scheduled;
     }
 
     std::string Manager::SelectRag(ChatRequest const& request) const
@@ -12098,6 +13274,9 @@ namespace AzerothVoices
             return;
         if (!m_config->targetedBotObserverEnabled)
             return;
+        // A whisper is private: a bot standing next to the player must not have overheard it.
+        if (scope == ChatScope::Whisper)
+            return;
 
         if (!Roll(m_config->targetedBotCommentOnPlayerChance))
             return;
@@ -12192,6 +13371,9 @@ namespace AzerothVoices
         if (!m_started || !m_config || !m_config->enabled || m_paused || !originalPlayer)
             return;
         if (!m_config->targetedBotObserverEnabled)
+            return;
+        // A whisper is private: a bot standing next to the player must not have overheard it.
+        if (scope == ChatScope::Whisper)
             return;
 
         if (!Roll(m_config->targetedBotCommentOnReplyChance))
@@ -12495,8 +13677,19 @@ namespace AzerothVoices
 
         uint32_t const delay = RandomUInt(m_config->generalReplyDelayMinSeconds, m_config->generalReplyDelayMaxSeconds);
 
-        std::string continuityPrompt = "Respond naturally to what " + request.actor.name +
-            " just said: \"" + reply + "\" to continue this casual conversation in " + scene.effectiveZone + ". Keep your response concise.";
+        // "Respond to what X said" alone makes small models echo the line back as a question and then
+        // brag about their own activity; a sampled reply move mirrors how real channel replies vary.
+        static char const* const replyMoves[] = {
+            "React with one to three words only (like 'lul', 'lol', 'kek', 'based', 'nah', 'cope', 'F', 'true', 'skill issue', '?').",
+            "React with one to three words only: a short laugh, groan or one-word verdict.",
+            "Make a joke or roast about what they said, one line.",
+            "Disagree bluntly and give one reason.",
+            "Add one concrete fact, tip or personal anecdote that builds on it, without asking anything.",
+            "Ignore the thread and drop an unrelated thought, complaint or trade/LFG message, like real channel noise.",
+            "Answer or agree plainly, in one short sentence."
+        };
+        std::string continuityPrompt = request.actor.name + " just posted in the channel: \"" + reply + "\". Reply as another player. Your move: " + replyMoves[RandomUInt(0, 6)] +
+            " Do not repeat or paraphrase their message, do not ask them a question back, and do not compare it to what you are doing.";
 
         if (!QueueGeneralDialogue(actor, prevSpeaker, scene.channel, "conversation",
                 reply, scene.id, static_cast<uint32_t>(turn), delay, continuityPrompt))
@@ -12884,7 +14077,7 @@ namespace AzerothVoices
         for (auto const& pair : m_barrensTopicCooldowns)
             if (pair.second > now) activeTopicCds.insert(pair.first);
 
-        BarrensCuratedTopic const* curated = SelectBarrensCuratedTopic(family, activeTopicCds, RandomUInt(0, 100));
+        BarrensCuratedTopic const* curated = SelectBarrensCuratedTopic(family, activeTopicCds, RandomUInt(0, 1000000));
         if (!curated)
         {
             ++m_barrensTopicExhaustions;
@@ -12926,7 +14119,8 @@ namespace AzerothVoices
         request.maxTokensOverride = m_config->barrensAITopicMaxTokens;
         request.trigger = isDerail ? "barrens-derail-topic" : "barrens-opener-topic";
         request.incomingMessage = family;
-        request.systemPrompt = BuildBarrensTopicProposalPrompt(family, recentPremises);
+        request.systemPrompt = BuildBarrensTopicProposalPrompt(family, recentPremises,
+            SampleChatCulture(m_chatCultureInspirations, m_config->barrensAITopicInspirations));
         request.userPrompt = "Generate one new topic proposal in the family: " + family;
 
         auto const now = Clock::now();
@@ -12947,7 +14141,7 @@ namespace AzerothVoices
                 for (auto const& cd : m_barrensTopicCooldowns)
                     if (cd.second > now) activeCds.insert(cd.first);
 
-                BarrensCuratedTopic const* curated = SelectBarrensCuratedTopic(family, activeCds, RandomUInt(0, 100));
+                BarrensCuratedTopic const* curated = SelectBarrensCuratedTopic(family, activeCds, RandomUInt(0, 1000000));
                 if (curated)
                 {
                     scene.currentTopicFamily = family;
@@ -13046,7 +14240,7 @@ namespace AzerothVoices
             for (auto const& cd : m_barrensTopicCooldowns)
                 if (cd.second > now) activeCds.insert(cd.first);
 
-            BarrensCuratedTopic const* curated = SelectBarrensCuratedTopic(scene.currentTopicFamily, activeCds, RandomUInt(0, 100));
+            BarrensCuratedTopic const* curated = SelectBarrensCuratedTopic(scene.currentTopicFamily, activeCds, RandomUInt(0, 1000000));
             if (curated)
             {
                 scene.currentSeedId = curated->id;
@@ -13167,7 +14361,7 @@ namespace AzerothVoices
                     for (auto const& cd : m_barrensTopicCooldowns)
                         if (cd.second > now) activeCds.insert(cd.first);
 
-                    BarrensCuratedTopic const* curated = SelectBarrensCuratedTopic(altFamily, activeCds, RandomUInt(0, 100));
+                    BarrensCuratedTopic const* curated = SelectBarrensCuratedTopic(altFamily, activeCds, RandomUInt(0, 1000000));
                     if (curated)
                     {
                         scene.currentSeedId = curated->id;
