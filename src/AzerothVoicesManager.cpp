@@ -38,6 +38,8 @@
 #include "QuestDef.h"
 #include "ReputationMgr.h"
 #include "ScriptMgr.h"
+#include "ScriptObjects.h"
+#include "AzerothVoicesGroupIntent.h"
 #include "SharedDefines.h"
 #include "SpellMgr.h"
 #include "WorldPacket.h"
@@ -3110,6 +3112,15 @@ namespace AzerothVoices
     void Manager::ProcessChat(Player* speaker, ChatScope scope, std::string const& message,
                               std::string const& targetName, std::string const& channelName)
     {
+        // Group talk goes to the bot module whatever the chat scopes say: a whisper to a group poster is
+        // answered there (no model reply on top), and a player's own group post is read before anything else.
+        if (m_started && m_config && m_config->enabled && speaker && !message.empty() && !Script_IsAIControlled(speaker))
+        {
+            if (scope == ChatScope::Whisper && !targetName.empty() && GroupWhisperClaimed(targetName))
+                return;
+            if ((scope == ChatScope::World || scope == ChatScope::Channel) && m_config->partyFinderPlayerPosts)
+                ForwardPlayerGroupPost(speaker, message);
+        }
         if (!m_started || !m_config || !m_config->enabled || m_paused || !speaker ||
             message.empty() || !IsScopeEnabled(*m_config, scope) ||
             IsBlockedChannel(*m_config, scope, channelName) || IsBlacklisted(*m_config, message))
@@ -8979,6 +8990,95 @@ namespace AzerothVoices
                 delaySeconds, {}, false);
     }
 
+    void Manager::AdvertDirectorGroup(DirectorGroup const& group, DirectorPersona const& leader, bool withdraw)
+    {
+        if (!m_config || !m_config->partyFinderBotPosts || group.size > 5)
+            return;
+        Player* bot = ObjectAccessor::FindPlayer(ObjectGuid(group.leader));
+        if (!bot)
+            return;
+        BotGroupAdvert ad;
+        ad.kind = withdraw ? BOT_GROUP_ADVERT_WITHDRAW : group.solo ? BOT_GROUP_ADVERT_LFG : BOT_GROUP_ADVERT_LFM;
+        for (DirectorDungeon const& d : m_directorDungeons)
+            if (d.key == group.dungeonKey)
+            {
+                ad.mapId = d.mapId;
+                ad.minLevel = static_cast<uint8>(d.minLevel);
+                ad.maxLevel = static_cast<uint8>(d.maxLevel);
+                break;
+            }
+        ad.label = group.alias;
+        ad.size = static_cast<uint8>(group.size);
+        ad.have = static_cast<uint8>(group.have);
+        ad.needTanks = static_cast<uint8>(group.needTanks);
+        ad.needHealers = static_cast<uint8>(group.needHealers);
+        ad.needDamage = static_cast<uint8>(group.needDamage);
+        if (!withdraw)
+        {
+            DirectorRole const own = DirectorRoleFor(leader.guid, leader.className);
+            ad.role = own == DirectorRole::Tank ? 1 : own == DirectorRole::Healer ? 2 : 3;
+        }
+        ad.ttlSec = 300;
+        sScriptMgr.OnBotGroupAdvert(bot, ad);
+    }
+
+    bool Manager::GroupWhisperClaimed(std::string const& targetName)
+    {
+        Player* bot = ObjectAccessor::FindPlayerByName(targetName.c_str());
+        if (!bot || !Script_IsAIControlled(bot))
+            return false;
+        BotGroupAdvert query;
+        query.kind = BOT_GROUP_ADVERT_QUERY;
+        return sScriptMgr.OnBotGroupAdvert(bot, query);
+    }
+
+    bool Manager::ForwardPlayerGroupPost(Player* speaker, std::string const& message)
+    {
+        std::vector<GroupPostDungeon> list;
+        list.reserve(m_directorDungeons.size());
+        for (DirectorDungeon const& d : m_directorDungeons)
+        {
+            GroupPostDungeon g;
+            for (std::string const& n : d.names)
+                g.names.push_back(Lower(n));
+            g.size = d.size;
+            list.push_back(std::move(g));
+        }
+        GroupPost const post = ParseGroupPost(message, list);
+        if (!post.kind)
+            return false;
+        uint64_t const guid = speaker->GetObjectGuid().GetRawValue();
+        auto const now = Clock::now();
+        // A real poster pastes his line every minute or so; the bots answer the first paste, then a fresh one.
+        auto last = m_partyFinderPostAt.find(guid);
+        if (last != m_partyFinderPostAt.end() && now - last->second < std::chrono::seconds(90))
+            return true;
+        m_partyFinderPostAt[guid] = now;
+        BotGroupAdvert ad;
+        ad.kind = post.kind == 1 ? BOT_GROUP_ADVERT_PLAYER_LFM : BOT_GROUP_ADVERT_PLAYER_LFG;
+        ad.label = post.label;
+        if (post.dungeon >= 0)
+        {
+            DirectorDungeon const& d = m_directorDungeons[static_cast<size_t>(post.dungeon)];
+            ad.mapId = d.mapId;
+            ad.minLevel = static_cast<uint8>(d.minLevel);
+            ad.maxLevel = static_cast<uint8>(d.maxLevel);
+        }
+        ad.size = static_cast<uint8>(std::min<uint32_t>(40, post.size));
+        uint32_t const missing = std::max<uint32_t>(1, post.missing);
+        ad.have = static_cast<uint8>(ad.size > missing ? ad.size - missing : 1);
+        ad.needTanks = static_cast<uint8>(post.needTanks);
+        ad.needHealers = static_cast<uint8>(post.needHealers);
+        ad.needDamage = static_cast<uint8>(post.needDamage);
+        ad.role = post.role;
+        ad.ttlSec = 240;
+        bool const taken = sScriptMgr.OnBotGroupAdvert(speaker, ad);
+        sLog.outString("[AzerothVoices][PARTY] %s posted %s %s missing %u: %s", speaker->GetName(),
+            post.kind == 1 ? "lfm" : "lfg", post.label.empty() ? "-" : post.label.c_str(), missing,
+            taken ? "bots will answer" : "not taken (bot module off?)");
+        return true;
+    }
+
     uint32_t Manager::PlanDirectorGroundedLines(std::vector<Player*> const& eligible, std::vector<DirectorPersona> const& regulars)
     {
         auto const now = Clock::now();
@@ -9052,8 +9152,20 @@ namespace AzerothVoices
         {
             if (cast.count(it->leader))
                 it->lastSeen = now;
-            if (now >= it->endsAt || now - it->lastSeen > std::chrono::minutes(5))
+            // A player answered the post and the bot module built the group: it stops posting.
+            bool taken = false;
+            if (Player* lead = ObjectAccessor::FindPlayer(ObjectGuid(it->leader)))
+                if (Group* grp = lead->GetGroup())
+                    for (Group::MemberSlot const& slot : grp->GetMemberSlots())
+                        if (Player* member = ObjectAccessor::FindPlayer(slot.guid))
+                            if (!Script_IsAIControlled(member))
+                                taken = true;
+            if (taken || now >= it->endsAt || now - it->lastSeen > std::chrono::minutes(5))
+            {
+                if (!taken)
+                    AdvertDirectorGroup(*it, DirectorPersona{}, true);
                 it = m_directorGroups.erase(it);
+            }
             else
                 ++it;
         }
@@ -9066,6 +9178,7 @@ namespace AzerothVoices
                 GrowDirectorGroup(g, rng());
             if (!post(*who->second, RenderDirectorGroupPost(g, *who->second, rng()), pickDelay(), noItems, true))
                 continue;
+            AdvertDirectorGroup(g, *who->second, false);
             ++g.posts;
             g.nextPost = now + (g.size >= 20 ? seconds(120, 240) : seconds(90, 200));
             // One last call for the final spot, then the group is full and stops posting.
@@ -9100,6 +9213,7 @@ namespace AzerothVoices
                 g.endsAt = now + (solo ? seconds(150, 330) : seconds(360, 840));
                 if (post(*p, RenderDirectorGroupPost(g, *p, rng()), pickDelay(), noItems, true))
                 {
+                    AdvertDirectorGroup(g, *p, false);
                     g.posts = 1;
                     g.nextPost = now + seconds(90, 200);
                     m_directorGroups.push_back(g);

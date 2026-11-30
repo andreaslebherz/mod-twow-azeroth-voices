@@ -669,6 +669,18 @@ namespace AzerothVoices
          */
         void MaybeAnswerDirectorPriceCheck(std::string const& text, uint64_t askerGuid, uint32_t delaySeconds);
         /**
+         * @brief Reports a director group post to the bot module (withdraw = the post is over).
+         */
+        void AdvertDirectorGroup(DirectorGroup const& group, DirectorPersona const& leader, bool withdraw);
+        /**
+         * @brief Reports a real player's public LFM/LFG post to the bot module; true when one was read.
+         */
+        bool ForwardPlayerGroupPost(Player* speaker, std::string const& message);
+        /**
+         * @brief True when the bot module answers this whisper to a bot itself (a group poster's).
+         */
+        bool GroupWhisperClaimed(std::string const& targetName);
+        /**
          * @brief Level range of a dungeon map from its elite creatures, for Turtle's own dungeons.
          */
         bool DirectorMapLevels(uint32_t mapId, uint32_t& minLevel, uint32_t& maxLevel);
@@ -756,6 +768,7 @@ namespace AzerothVoices
         std::vector<DirectorDungeon> m_directorDungeons;
         std::unordered_map<uint32_t, std::pair<uint32_t, uint32_t>> m_directorMapLevels;
         std::vector<DirectorGroup> m_directorGroups;
+        std::unordered_map<uint64_t, std::chrono::steady_clock::time_point> m_partyFinderPostAt;
         std::vector<DirectorOffer> m_directorOffers;
         std::vector<DirectorItem> m_directorAuctionOffers;
         std::unordered_map<uint32_t, uint32_t> m_directorAuctionPrices;   // item id -> lowest buyout in copper

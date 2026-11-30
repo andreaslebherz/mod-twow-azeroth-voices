@@ -652,6 +652,8 @@ namespace AzerothVoices
         uint32_t directorMaxTokens = 700;
         uint32_t directorMaxCharacters = 120;
         bool directorGrounded = true;
+        bool partyFinderBotPosts = false;     // tell the bot module about the director's LFM/LFG posts
+        bool partyFinderPlayerPosts = false;  // tell the bot module about real players' LFM/LFG posts
 
         // 24. Stateful Conversation Threads, Multi-Addressed Intent & Cross-Channel Gossip
         bool threadsEnable = true;

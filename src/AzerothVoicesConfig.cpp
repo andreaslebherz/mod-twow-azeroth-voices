@@ -1214,6 +1214,8 @@ namespace AzerothVoices
         c.directorMaxTokens = Bounded("AzerothVoices.Director.MaxTokens", 700, 200, 2000);
         c.directorMaxCharacters = Bounded("AzerothVoices.Director.MaxCharacters", 120, 40, 240);
         c.directorGrounded = sConfig.GetBoolDefault("AzerothVoices.Director.Grounded", true);
+        c.partyFinderBotPosts = sConfig.GetBoolDefault("AzerothVoices.PartyFinder.BotPosts", false);
+        c.partyFinderPlayerPosts = sConfig.GetBoolDefault("AzerothVoices.PartyFinder.PlayerPosts", false);
 
         std::string topicWeightsErr;
         if (!ParseBarrensTopicWeights(sConfig.GetStringDefault(

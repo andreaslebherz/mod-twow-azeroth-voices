@@ -2710,6 +2710,21 @@ AzerothVoices.Director.MaxCharacters = 120
 #     Default:     1
 AzerothVoices.Director.Grounded = 1
 
+# AzerothVoices.PartyFinder.BotPosts
+#     Description: The director's grounded LFM/LFG posts for five-man dungeons are reported to the
+#                  bot module (TortoiseBots AiPlayerbot.PartyFinder = 1), so a player who whispers
+#                  the poster ("inv", "can i join?") gets a real group that meets at the dungeon.
+#                  Whispers to such a poster get the bot module's short answer, never a model reply.
+#     Default:     0
+AzerothVoices.PartyFinder.BotPosts = 0
+
+# AzerothVoices.PartyFinder.PlayerPosts
+#     Description: A real player's LFM/LFG post in World or LookingForGroup ("lf2m rfc need tank",
+#                  "lfg sm lib healer", "lf30m mc") is reported to the bot module, and fitting bots
+#                  answer it by whisper or in World: one or two for one spot, more for a raid.
+#     Default:     0
+AzerothVoices.PartyFinder.PlayerPosts = 0
+
 # --------------------------------------------
 # 16. PARTYGATE PER-PARTY DELIVERY PACING
 # --------------------------------------------

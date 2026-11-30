@@ -151,7 +151,7 @@ namespace AzerothVoices
 
         std::ostringstream oss;
         oss << "MULTI-BOT CONVERSATION PROTOCOL: The player is addressing the entire group. "
-            << "Respond on behalf of the following companions in order:\n";
+            << "These companions were addressed together:\n";
 
         for (size_t i = 0; i < responders.size(); ++i)
         {
@@ -161,14 +161,9 @@ namespace AzerothVoices
             oss << '\n';
         }
 
-        oss << "Output must strictly follow a JSON array of responses where each bot contributes "
-            << "a unique, concise, in-character perspective:\n"
-            << "[{\"speaker\":\"" << responders[0].name << "\",\"message\":\"...\"}";
-        for (size_t i = 1; i < responders.size(); ++i)
-        {
-            oss << ",{\"speaker\":\"" << responders[i].name << "\",\"message\":\"...\"}";
-        }
-        oss << "]\nDo not repeat each other's words or sentiment.";
+        // Each companion is asked on its own, so one plain line per request; a JSON array here was echoed raw.
+        oss << "You are only one of these companions. Reply with a single short line as yourself, plain text, "
+            << "no JSON, no name prefix. Say something the others would not.";
 
         return oss.str();
     }

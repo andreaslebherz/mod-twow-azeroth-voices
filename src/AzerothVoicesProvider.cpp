@@ -659,6 +659,40 @@ namespace AzerothVoices
             return value;
         }
 
+        /** @brief The line a reply carries when the model wrapped it in a {"speaker","message"} array or object. */
+        std::string UnwrapSpeakerJson(std::string const& value, std::string const& actorName)
+        {
+            std::string const trimmed = Trim(value);
+            if (trimmed.empty() || (trimmed.front() != '[' && trimmed.front() != '{'))
+                return value;
+            Json root = Json::parse(trimmed, nullptr, false);
+            if (root.is_discarded())
+                return value;
+            auto lineOf = [](Json const& entry) -> std::string {
+                for (char const* key : { "message", "text" })
+                    if (entry.is_object() && entry.count(key) && entry[key].is_string())
+                        return entry[key].get<std::string>();
+                return std::string();
+            };
+            std::string line;
+            if (root.is_object())
+                line = lineOf(root);
+            else if (root.is_array())
+            {
+                for (Json const& entry : root)
+                    if (entry.is_object() && entry.count("speaker") && entry["speaker"].is_string() &&
+                        Lower(entry["speaker"].get<std::string>()) == Lower(actorName))
+                        line = lineOf(entry);
+                if (line.empty() && !root.empty())
+                    line = lineOf(root.front());
+            }
+            // An echoed template placeholder is no line at all.
+            std::string const bare = Trim(line);
+            if (bare.find_first_not_of(".\u2026 ") == std::string::npos)
+                return std::string();
+            return bare;
+        }
+
         std::string SanitizeReply(std::string value)
         {
             ReplaceAll(value, "```json", "");
@@ -903,7 +937,7 @@ namespace AzerothVoices
         if (outEffects)
             *outEffects = parsed;
 
-        return SanitizeReply(content);
+        return SanitizeReply(UnwrapSpeakerJson(SanitizeReply(content), request.actor.name));
     }
 
     ChatCompletion Provider::Execute(Config const& config, ChatRequest const& request)
