@@ -2725,6 +2725,14 @@ AzerothVoices.PartyFinder.BotPosts = 0
 #     Default:     0
 AzerothVoices.PartyFinder.PlayerPosts = 0
 
+# AzerothVoices.PartyFinder.InBandPercent
+#     Description: Percent of new bot group posts made for a real player online: a bot of the
+#                  player's faction within 3 levels posts a five-man dungeon that fits the player's
+#                  level (any of the player's characters, any continent). The rest pick a random
+#                  poster and dungeon as before. Falls back to random when nothing fits.
+#     Default:     50
+AzerothVoices.PartyFinder.InBandPercent = 50
+
 # --------------------------------------------
 # 16. PARTYGATE PER-PARTY DELIVERY PACING
 # --------------------------------------------

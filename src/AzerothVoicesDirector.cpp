@@ -1,4 +1,5 @@
 #include "AzerothVoicesDirector.h"
+#include "AzerothVoicesInBand.h"
 #include "json.hpp"
 
 #include <algorithm>
@@ -1012,9 +1013,7 @@ namespace AzerothVoices
         {
             if ((d.team == 1 && horde) || (d.team == 2 && !horde))
                 continue;
-            // A player looks for a dungeon from its lowest level and moves on a couple of levels before outgrowing it.
-            uint32_t const last = d.maxLevel < 60 && d.maxLevel >= d.minLevel + 4 ? d.maxLevel - 2 : d.maxLevel;
-            if (level >= d.minLevel && level <= last)
+            if (DungeonFitsLevel(d.minLevel, d.maxLevel, level))
                 out.push_back(&d);
         }
         return out;

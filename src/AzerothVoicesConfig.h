@@ -654,6 +654,7 @@ namespace AzerothVoices
         bool directorGrounded = true;
         bool partyFinderBotPosts = false;     // tell the bot module about the director's LFM/LFG posts
         bool partyFinderPlayerPosts = false;  // tell the bot module about real players' LFM/LFG posts
+        uint32_t partyFinderInBandPercent = 50; // share of new bot group posts a real player online can answer
 
         // 24. Stateful Conversation Threads, Multi-Addressed Intent & Cross-Channel Gossip
         bool threadsEnable = true;

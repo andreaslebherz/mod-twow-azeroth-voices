@@ -40,6 +40,7 @@
 #include "ScriptMgr.h"
 #include "ScriptObjects.h"
 #include "AzerothVoicesGroupIntent.h"
+#include "AzerothVoicesInBand.h"
 #include "SharedDefines.h"
 #include "SpellMgr.h"
 #include "WorldPacket.h"
@@ -9108,6 +9109,16 @@ namespace AzerothVoices
         std::unordered_map<uint64_t, Player*> online;
         for (Player* p : eligible)
             online[p->GetObjectGuid().GetRawValue()] = p;
+        // Leaders picked for a real player's level are rarely among the regulars; they join the cast for their group's
+        // reposts. Reserved so the cast's pointers stay valid when one more is added below.
+        std::vector<DirectorPersona> guests;
+        guests.reserve(m_directorGroups.size() + 1);
+        for (DirectorGroup const& g : m_directorGroups)
+            if (!cast.count(g.leader) && online.count(g.leader))
+            {
+                guests.push_back(DirectorPersonaFor(online[g.leader]));
+                cast[g.leader] = &guests.back();
+            }
 
         uint32_t scheduled = 0;
         uint32_t const cap = 4;
@@ -9188,8 +9199,78 @@ namespace AzerothVoices
         if (scheduled < cap && now >= m_directorNextGroup && m_directorGroups.size() < 3)
         {
             m_directorNextGroup = now + seconds(60, 180);
+            auto start = [&](DirectorPersona const& p, DirectorDungeon const& d) {
+                bool const solo = d.size == 5 && rng() % 100 < 30;
+                DirectorGroup g = StartDirectorGroup(d, p, solo, rng());
+                g.lastSeen = now;
+                g.endsAt = now + (solo ? seconds(150, 330) : seconds(360, 840));
+                if (!post(p, RenderDirectorGroupPost(g, p, rng()), pickDelay(), noItems, true))
+                    return false;
+                AdvertDirectorGroup(g, p, false);
+                g.posts = 1;
+                g.nextPost = now + seconds(90, 200);
+                m_directorGroups.push_back(g);
+                return true;
+            };
+            bool placed = false;
+            if (m_config->partyFinderBotPosts && rng() % 100 < m_config->partyFinderInBandPercent && !eligible.empty())
+            {
+                std::vector<Player*> players;
+                std::vector<uint32_t> levels;
+                {
+                    HashMapHolder<Player>::ReadGuard guard(HashMapHolder<Player>::GetLock());
+                    for (auto const& entry : sObjectAccessor.GetPlayers())
+                        if (IsOnlineRealPlayer(entry.second) && entry.second->GetTeam() == eligible.front()->GetTeam())
+                        {
+                            players.push_back(entry.second);
+                            levels.push_back(entry.second->GetLevel());
+                        }
+                }
+                std::vector<InBandPoster> posters;
+                for (Player* bot : eligible)
+                {
+                    InBandPoster ip;
+                    ip.level = bot->GetLevel();
+                    ip.busy = busy(bot->GetObjectGuid().GetRawValue());
+                    posters.push_back(ip);
+                }
+                std::vector<InBandDungeon> dungeons;
+                for (DirectorDungeon const& d : m_directorDungeons)
+                {
+                    InBandDungeon id;
+                    id.minLevel = d.minLevel;
+                    id.maxLevel = d.maxLevel;
+                    id.size = d.size;
+                    id.team = d.team;
+                    id.taken = std::any_of(m_directorGroups.begin(), m_directorGroups.end(),
+                        [&](DirectorGroup const& g) { return g.dungeonKey == d.key; });
+                    dungeons.push_back(id);
+                }
+                bool const horde = eligible.front()->GetTeam() == HORDE;
+                InBandChoice const c = PickInBand(levels, posters, dungeons, horde, rng());
+                if (c.poster >= 0)
+                {
+                    Player* bot = eligible[size_t(c.poster)];
+                    uint64_t const guid = bot->GetObjectGuid().GetRawValue();
+                    DirectorPersona const* p = cast.count(guid) ? cast[guid] : nullptr;
+                    if (!p)
+                    {
+                        guests.push_back(DirectorPersonaFor(bot));
+                        p = &guests.back();
+                    }
+                    DirectorDungeon const& d = m_directorDungeons[size_t(c.dungeon)];
+                    placed = start(*p, d);
+                    sLog.outString("[AzerothVoices][PARTY] in-band post for %s (%u): %s (%u) %s%s",
+                        players[size_t(c.player)]->GetName(), levels[size_t(c.player)], bot->GetName(),
+                        bot->GetLevel(), d.key.c_str(), placed ? "" : " (not scheduled)");
+                }
+                else
+                    sLog.outString("[AzerothVoices][PARTY] in-band post: nothing fits, random instead");
+            }
             for (DirectorPersona const* p : shuffled)
             {
+                if (placed)
+                    break;
                 if (busy(p->guid))
                     continue;
                 std::vector<DirectorDungeon const*> dungeons, raids;
@@ -9207,17 +9288,7 @@ namespace AzerothVoices
                     pick = dungeons[rng() % dungeons.size()];
                 if (!pick)
                     continue;
-                bool const solo = pick->size == 5 && rng() % 100 < 30;
-                DirectorGroup g = StartDirectorGroup(*pick, *p, solo, rng());
-                g.lastSeen = now;
-                g.endsAt = now + (solo ? seconds(150, 330) : seconds(360, 840));
-                if (post(*p, RenderDirectorGroupPost(g, *p, rng()), pickDelay(), noItems, true))
-                {
-                    AdvertDirectorGroup(g, *p, false);
-                    g.posts = 1;
-                    g.nextPost = now + seconds(90, 200);
-                    m_directorGroups.push_back(g);
-                }
+                start(*p, *pick);
                 break;
             }
         }

@@ -1216,6 +1216,7 @@ namespace AzerothVoices
         c.directorGrounded = sConfig.GetBoolDefault("AzerothVoices.Director.Grounded", true);
         c.partyFinderBotPosts = sConfig.GetBoolDefault("AzerothVoices.PartyFinder.BotPosts", false);
         c.partyFinderPlayerPosts = sConfig.GetBoolDefault("AzerothVoices.PartyFinder.PlayerPosts", false);
+        c.partyFinderInBandPercent = Percent("AzerothVoices.PartyFinder.InBandPercent", 50);
 
         std::string topicWeightsErr;
         if (!ParseBarrensTopicWeights(sConfig.GetStringDefault(
